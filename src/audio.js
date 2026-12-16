@@ -1,21 +1,54 @@
-// [CLAUDE] All sound is synthesized with WebAudio, so there are no audio files to ship.
-// [CLAUDE] Music: a slow lofi chord loop with tape wobble, soft drums and vinyl crackle.
-// [CLAUDE] To use recorded audio later, replace the bodies of bark()/baa()/etc. with buffer playback.
+// [CLAUDE] Music: pre-rendered N64-style loops (assets/music/) played with WebAudio, plus musical events
+// [CLAUDE] locked to the loop's bar/beat clock: occasional riffs on downbeats, a wolf sting on the next beat,
+// [CLAUDE] and a climbing pen bell for each sheep penned. Spec: assets/music/README.md.
+// [CLAUDE] Sound effects (bark, baa, whistle, howl, chimes) are still synthesized live.
 
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
-const PROGRESSIONS = {
-  // [CLAUDE] Fmaj7 - Em7 - Dm7 - Cmaj7
-  day: { bpm: 72, chords: [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 59]] },
-  // [CLAUDE] Am7 - Fmaj7 - Dm7 - E7sus
-  night: { bpm: 62, chords: [[45, 52, 55, 60], [41, 48, 52, 57], [38, 45, 48, 53], [40, 47, 50, 57]] },
+const MUSIC_DIR = 'assets/music/';
+
+// [CLAUDE] Timing per mood (from assets/music/manifest.json). 16-bar loops, chord = bar % 4.
+const MOODS = {
+  day: { bpm: 72, bars: 16 },
+  night: { bpm: 62, bars: 16 },
 };
+for (const m of Object.values(MOODS)) { m.beat = 60 / m.bpm; m.bar = m.beat * 4; }
+
+// [CLAUDE] Chord tones (pitch classes 1,3,5,7,9) per chord index, used to pick each pen bell note.
+const CHORD_PCS = {
+  day: [[5, 9, 0, 4, 7], [4, 7, 11, 2], [2, 5, 9, 0, 4], [0, 4, 7, 11, 2]],
+  night: [[9, 0, 4, 7, 11], [5, 9, 0, 4, 7], [2, 5, 9, 0, 4], [4, 9, 11, 2]],
+};
+
+const MUSIC_LEVEL = 0.7;
+const RIFF_CHANCE = 0.25;
+const DUCK_LEVEL = 0.55;
+
+function musicFiles() {
+  const files = [];
+  for (const mood of ['day', 'night']) {
+    files.push(`loop-${mood}`, `pen-bell-${mood}`);
+    for (let c = 0; c < 4; c++) {
+      files.push(`wolf-${mood}-${c}`);
+      for (let v = 0; v < 4; v++) files.push(`riff-${mood}-${c}-${v}`);
+    }
+  }
+  return files;
+}
 
 export class AudioEngine {
   constructor() {
     this.ctx = null;
     this.musicOn = true;
     this.mood = 'day';
+    this.buffers = {};
+    this.raw = {};
+    this.penPrev = 62;
+    // [CLAUDE] Start downloading right away; decoding waits for the AudioContext (first click).
+    // [CLAUDE] The two loops are fetched first so music can start as soon as possible.
+    const files = musicFiles().sort((a, b) => (b.startsWith('loop') ? 1 : 0) - (a.startsWith('loop') ? 1 : 0));
+    this.fetches = Object.fromEntries(files.map((f) => [f, fetch(MUSIC_DIR + f + '.wav')
+      .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]));
   }
 
   // [CLAUDE] Must be called from a user gesture (browsers block audio until a click).
@@ -24,44 +57,175 @@ export class AudioEngine {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = 0.7;
+    this.master.gain.value = 0.8;
     this.master.connect(ctx.destination);
 
-    // [CLAUDE] Music bus runs through a warm lowpass for the muffled lofi sound.
+    // [CLAUDE] music (on/off) -> duck (wolf sting dips it) -> master. Loops and riffs both go through it.
     this.music = ctx.createGain();
-    this.music.gain.value = this.musicOn ? 0.5 : 0;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 1500;
-    lp.Q.value = 0.6;
-    this.music.connect(lp).connect(this.master);
-    this.musicIn = this.music;
+    this.music.gain.value = this.musicOn ? MUSIC_LEVEL : 0;
+    this.duck = ctx.createGain();
+    this.music.connect(this.duck).connect(this.master);
+    // [CLAUDE] Stings and pen bells sit on top of the duck so they stay full volume, but still mute with [m].
+    this.musicTop = ctx.createGain();
+    this.musicTop.gain.value = this.musicOn ? MUSIC_LEVEL : 0;
+    this.musicTop.connect(this.master);
 
     this.sfx = ctx.createGain();
     this.sfx.gain.value = 0.8;
     this.sfx.connect(this.master);
 
-    // [CLAUDE] Shared tape wobble LFO, applied to every synth voice's detune.
-    this.wow = ctx.createOscillator();
-    this.wow.frequency.value = 0.4;
-    this.wowDepth = ctx.createGain();
-    this.wowDepth.gain.value = 9;
-    this.wow.connect(this.wowDepth);
-    this.wow.start();
-
     this.noise = this._noiseBuffer(2);
-    this._crackle();
-    this.nextBar = ctx.currentTime + 0.1;
-    this.bar = 0;
-    this.timer = setInterval(() => this._schedule(), 150);
+    this.loop = null;        // [CLAUDE] { src, gain, mood, start }
+    this.lastRiffBar = -99;
+    this.nextBarIndex = 0;
+
+    this._decodeAll();
+    this.timer = setInterval(() => this._schedule(), 100);
   }
 
-  setMood(mood) { this.mood = mood; }
+  async _decodeAll() {
+    for (const [name, p] of Object.entries(this.fetches)) {
+      const data = await p;
+      if (!data) { console.warn('[audio] missing', name); continue; }
+      try { this.buffers[name] = await this.ctx.decodeAudioData(data); } catch { console.warn('[audio] bad', name); }
+      if (name.startsWith('loop-')) this._maybeSwitch();
+    }
+  }
+
+  // [CLAUDE] Start a mood's loop at time t, fading in over `fade` seconds. The bar clock restarts at t.
+  _startLoop(mood, t, fade) {
+    const buf = this.buffers[`loop-${mood}`];
+    if (!buf) return false;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(1, t + fade);
+    src.connect(gain).connect(this.music);
+    src.start(t);
+    this.loop = { src, gain, mood, start: t };
+    this.nextBarIndex = 0;
+    this.lastRiffBar = -99;
+    return true;
+  }
+
+  // [CLAUDE] Switch mood: crossfade over about a bar, starting on the current loop's next bar line.
+  // [CLAUDE] If the new loop hasn't finished loading, the scheduler retries until it has.
+  setMood(mood) {
+    this.mood = mood;
+    this._maybeSwitch();
+  }
+
+  _maybeSwitch() {
+    if (!this.ctx) return;
+    const buf = this.buffers[`loop-${this.mood}`];
+    if (!buf) return;
+    if (!this.loop) { this._startLoop(this.mood, this.ctx.currentTime + 0.05, 0.3); return; }
+    if (this.loop.mood === this.mood) return;
+    const old = this.loop;
+    const t = this._nextBarTime();
+    const fade = MOODS[this.mood].bar;
+    old.gain.gain.setValueAtTime(1, t);
+    old.gain.gain.linearRampToValueAtTime(0, t + fade);
+    old.src.stop(t + fade + 0.1);
+    this._startLoop(this.mood, t, fade);
+  }
 
   toggleMusic() {
     this.musicOn = !this.musicOn;
-    if (this.music) this.music.gain.setTargetAtTime(this.musicOn ? 0.5 : 0, this.ctx.currentTime, 0.2);
+    if (this.music) {
+      const v = this.musicOn ? MUSIC_LEVEL : 0;
+      this.music.gain.setTargetAtTime(v, this.ctx.currentTime, 0.2);
+      this.musicTop.gain.setTargetAtTime(v, this.ctx.currentTime, 0.2);
+    }
     return this.musicOn;
+  }
+
+  // [CLAUDE] ---- bar/beat clock ----
+
+  _m() { return MOODS[this.loop ? this.loop.mood : this.mood]; }
+
+  _nextBarTime() {
+    const now = this.ctx.currentTime;
+    if (!this.loop) return now + 0.05;
+    const m = this._m();
+    const n = Math.max(0, Math.ceil((now - this.loop.start) / m.bar + 1e-6));
+    return this.loop.start + n * m.bar;
+  }
+
+  // [CLAUDE] Next grid time (step = beat or eighth) and the chord index playing at that moment.
+  _nextGrid(step) {
+    const now = this.ctx.currentTime;
+    const m = this._m();
+    const n = Math.max(0, Math.ceil((now + 0.01 - this.loop.start) / step));
+    const t = this.loop.start + n * step;
+    const bar = Math.floor((t - this.loop.start) / m.bar + 1e-6) % m.bars;
+    return { t, chord: bar % 4 };
+  }
+
+  // [CLAUDE] Look ahead a little and place riffs exactly on upcoming downbeats.
+  _schedule() {
+    if (this.ctx.state !== 'running') return;
+    this._maybeSwitch();
+    const L = this.loop;
+    if (!L) return;
+    const m = MOODS[L.mood];
+    const horizon = this.ctx.currentTime + 0.3;
+    while (L.start + this.nextBarIndex * m.bar < horizon) {
+      const i = this.nextBarIndex++;
+      const t = L.start + i * m.bar;
+      if (t < this.ctx.currentTime) continue;
+      // [CLAUDE] ~25% of bar lines, never two bars in a row.
+      if (i - this.lastRiffBar > 1 && Math.random() < RIFF_CHANCE) {
+        const chord = (i % m.bars) % 4;
+        const buf = this.buffers[`riff-${L.mood}-${chord}-${Math.floor(Math.random() * 4)}`];
+        if (buf) { this._play(buf, t, this.music); this.lastRiffBar = i; }
+      }
+    }
+  }
+
+  _play(buf, t, dest, rate = 1) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    src.connect(dest);
+    src.start(Math.max(t, this.ctx.currentTime));
+    return src;
+  }
+
+  // [CLAUDE] ---- musical game events ----
+
+  // [CLAUDE] Wolf appears: sting on the next beat in the current chord, with the music ducked under it.
+  wolfSting() {
+    if (!this.ctx || !this.loop) return;
+    const m = MOODS[this.loop.mood];
+    const { t, chord } = this._nextGrid(m.beat);
+    const buf = this.buffers[`wolf-${this.loop.mood}-${chord}`];
+    if (!buf) return;
+    this._play(buf, t, this.musicTop);
+    const g = this.duck.gain;
+    g.cancelScheduledValues(t - 0.03);
+    g.setTargetAtTime(DUCK_LEVEL, t - 0.03, 0.01);
+    g.setTargetAtTime(1, t + m.beat / 2, 1.2);
+  }
+
+  // [CLAUDE] Call at level start so each level's pen bells start low again.
+  resetPenMelody() { this.penPrev = 62; }
+
+  // [CLAUDE] Sheep penned: next chord tone above the previous bell, quantized to the next eighth note.
+  penBell() {
+    if (!this.ctx || !this.loop) return;
+    const mood = this.loop.mood;
+    const m = MOODS[mood];
+    const { t, chord } = this._nextGrid(m.beat / 2);
+    const pcs = CHORD_PCS[mood][chord];
+    let n = this.penPrev + 1;
+    while (!pcs.includes(((n % 12) + 12) % 12)) n++;
+    if (n > 91) n -= 24;
+    this.penPrev = n;
+    const buf = this.buffers[`pen-bell-${mood}`];
+    if (buf) this._play(buf, t, this.musicTop, Math.pow(2, (n - 72) / 12));
   }
 
   _noiseBuffer(sec) {
@@ -70,106 +234,6 @@ export class AudioEngine {
     const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     return buf;
-  }
-
-  _crackle() {
-    const ctx = this.ctx;
-    const len = ctx.sampleRate * 4;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const d = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      d[i] = (Math.random() * 2 - 1) * 0.02;
-      if (Math.random() < 0.0004) d[i] = (Math.random() * 2 - 1) * 0.7;
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 2500;
-    bp.Q.value = 0.5;
-    const g = ctx.createGain();
-    g.gain.value = 0.35;
-    src.connect(bp).connect(g).connect(this.musicIn);
-    src.start();
-  }
-
-  _schedule() {
-    const ctx = this.ctx;
-    while (this.nextBar < ctx.currentTime + 0.6) {
-      this._playBar(this.nextBar);
-      const p = PROGRESSIONS[this.mood];
-      this.nextBar += (60 / p.bpm) * 4;
-      this.bar++;
-    }
-  }
-
-  _playBar(t) {
-    const p = PROGRESSIONS[this.mood];
-    const beat = 60 / p.bpm;
-    const chord = p.chords[this.bar % p.chords.length];
-    const barLen = beat * 4;
-    // [CLAUDE] Pad chord.
-    for (const n of chord) this._voice(midi(n), t, barLen * 0.98, 'triangle', 0.05, 0.4, 0.9);
-    this._voice(midi(chord[0] - 12), t, barLen * 0.9, 'sine', 0.12, 0.05, 0.5);
-    // [CLAUDE] Sparse pentatonic plinks picked from the chord, an octave up.
-    for (let i = 0; i < 8; i++) {
-      if (Math.random() < 0.28) {
-        const n = chord[Math.floor(Math.random() * chord.length)] + 12 + (Math.random() < 0.3 ? 12 : 0);
-        this._voice(midi(n), t + i * beat / 2 + Math.random() * 0.03, 0.6, 'sine', 0.05, 0.005, 0.5);
-      }
-    }
-    // [CLAUDE] Soft kick on 1 and 3 (swung slightly late), brushy hats on the off-beats.
-    if (this.mood === 'day' || this.bar % 2 === 0) {
-      this._kick(t);
-      this._kick(t + beat * 2.08);
-    }
-    for (let i = 0; i < 4; i++) this._hat(t + beat * i + beat * 0.55, i % 2 ? 0.05 : 0.03);
-  }
-
-  _voice(freq, t, dur, type, vol, attack, release) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.value = freq;
-    o.detune.value = (Math.random() - 0.5) * 8;
-    this.wowDepth.connect(o.detune);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + attack);
-    g.gain.setTargetAtTime(0, t + dur - release * 0.3, release / 3);
-    o.connect(g).connect(this.musicIn);
-    o.start(t);
-    o.stop(t + dur + release * 2);
-    o.onended = () => { try { this.wowDepth.disconnect(o.detune); } catch { /* [CLAUDE] already gone */ } };
-  }
-
-  _kick(t) {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator();
-    o.frequency.setValueAtTime(90, t);
-    o.frequency.exponentialRampToValueAtTime(40, t + 0.15);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.35, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    o.connect(g).connect(this.musicIn);
-    o.start(t);
-    o.stop(t + 0.35);
-  }
-
-  _hat(t, vol) {
-    const ctx = this.ctx;
-    const s = ctx.createBufferSource();
-    s.buffer = this.noise;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 6000;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
-    s.connect(hp).connect(g).connect(this.musicIn);
-    s.start(t, Math.random());
-    s.stop(t + 0.08);
   }
 
   // [CLAUDE] Two quick "ruff" pulses: filtered noise plus a falling square tone.

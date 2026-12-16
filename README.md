@@ -57,7 +57,8 @@ src/world.js              field, fences, pen, props, lighting
 src/assets.js             glb loading, placeholder fallback, animation and gaits
 src/placeholders.js       primitive stand-in models
 src/crt.js                low-res render target + CRT shader
-src/audio.js              synthesized lofi music and sound effects
+src/audio.js              music playback (loops, riffs, wolf sting, pen bells) + synthesized SFX
+assets/music/             music WAVs and their playback spec
 src/tuner.js              live tuning panel
 docs/PLAN.md              the one-week plan
 docs/ART_SPEC.md          model requirements

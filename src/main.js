@@ -152,6 +152,7 @@ function startLevel(index) {
   G.lastPenned = 0;
   G.sandboxCelebrated = false;
   audio.setMood(level.night ? 'night' : 'day');
+  audio.resetPenMelody();
 
   hideOverlay();
   hud.classList.remove('hidden');
@@ -303,7 +304,7 @@ function update(dt) {
   for (const w of wolves) {
     const wasAway = w.state === 'away';
     w.update(dt, ctx);
-    if (wasAway && w.state === 'stalk') say('wolf!');
+    if (wasAway && w.state === 'stalk') { say('wolf!'); audio.wolfSting(); }
   }
 
   // [CLAUDE] Shepherd turns to watch the dog.
@@ -331,6 +332,8 @@ function update(dt) {
   const alive = flock.filter((s) => !s.lost);
   const penned = alive.filter((s) => s.penned && !s.carried).length;
   if (penned > G.lastPenned && penned < alive.length && Math.random() < 0.5) say(['good dog', 'that\'s it', 'steady now'][Math.floor(Math.random() * 3)], 1.6);
+  // [CLAUDE] One climbing pen bell per newly penned sheep.
+  for (let i = G.lastPenned; i < penned; i++) audio.penBell();
   G.lastPenned = penned;
   const allIn = alive.length > 0 && penned === alive.length;
 
@@ -429,6 +432,7 @@ function hideOverlay() { overlay.classList.add('hidden'); }
 function showTitle() {
   G.mode = 'title';
   resize();
+  audio.setMood('day');
   tuner.hide();
   hud.classList.add('hidden');
   if (!G.world) {
@@ -537,4 +541,4 @@ async function boot() {
 boot();
 
 // [CLAUDE] Exposed for debugging and automated smoke tests.
-window.__game = { G, startLevel, tryBark, CONFIG, cam: camState };
+window.__game = { G, startLevel, tryBark, CONFIG, cam: camState, audio };
