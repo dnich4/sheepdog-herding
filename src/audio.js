@@ -1,4 +1,4 @@
-// [CLAUDE] Music: pre-rendered N64-style loops (assets/music/) played with WebAudio, plus musical events
+// [CLAUDE] Music: pre-rendered N64-style loops (assets/music/*.mp3) played with WebAudio, plus musical events
 // [CLAUDE] locked to the loop's bar/beat clock: occasional riffs on downbeats, a wolf sting on the next beat,
 // [CLAUDE] and a climbing pen bell for each sheep penned. Spec: assets/music/README.md.
 // [CLAUDE] Sound effects (bark, baa, whistle, howl, chimes) are still synthesized live.
@@ -42,12 +42,13 @@ export class AudioEngine {
     this.musicOn = true;
     this.mood = 'day';
     this.buffers = {};
-    this.raw = {};
+    this.offsets = {};      // [CLAUDE] seconds of MP3 padding to skip per file (0 when the browser trimmed it)
     this.penPrev = 62;
     // [CLAUDE] Start downloading right away; decoding waits for the AudioContext (first click).
     // [CLAUDE] The two loops are fetched first so music can start as soon as possible.
     const files = musicFiles().sort((a, b) => (b.startsWith('loop') ? 1 : 0) - (a.startsWith('loop') ? 1 : 0));
-    this.fetches = Object.fromEntries(files.map((f) => [f, fetch(MUSIC_DIR + f + '.wav')
+    this.timing = fetch(MUSIC_DIR + 'timing.json').then((r) => r.json()).catch(() => null);
+    this.fetches = Object.fromEntries(files.map((f) => [f, fetch(MUSIC_DIR + f + '.mp3')
       .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]));
   }
 
@@ -84,26 +85,38 @@ export class AudioEngine {
   }
 
   async _decodeAll() {
+    const timing = await this.timing;
     for (const [name, p] of Object.entries(this.fetches)) {
       const data = await p;
       if (!data) { console.warn('[audio] missing', name); continue; }
-      try { this.buffers[name] = await this.ctx.decodeAudioData(data); } catch { console.warn('[audio] bad', name); }
+      try { this.buffers[name] = await this.ctx.decodeAudioData(data); } catch { console.warn('[audio] bad', name); continue; }
+      // [CLAUDE] Decoded longer than the true length = the browser kept the MP3 start padding, so skip it.
+      const expected = timing?.files?.[name];
+      const extra = expected ? this.buffers[name].duration - expected : 0;
+      this.offsets[name] = extra > 0.02 ? timing.delay : 0;
       if (name.startsWith('loop-')) this._maybeSwitch();
     }
   }
 
   // [CLAUDE] Start a mood's loop at time t, fading in over `fade` seconds. The bar clock restarts at t.
+  // [CLAUDE] The file holds one 16-bar period plus a short repeat of its start, so it loops on an exact
+  // [CLAUDE] one-period window beginning 0.25 s in, clear of any MP3 padding at either end.
   _startLoop(mood, t, fade) {
-    const buf = this.buffers[`loop-${mood}`];
+    const name = `loop-${mood}`;
+    const buf = this.buffers[name];
     if (!buf) return false;
+    const off = this.offsets[name] || 0;
+    const m = MOODS[mood];
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
+    src.loopStart = off + 0.25;
+    src.loopEnd = off + 0.25 + m.bar * m.bars;
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0, t);
     gain.gain.linearRampToValueAtTime(1, t + fade);
     src.connect(gain).connect(this.music);
-    src.start(t);
+    src.start(t, off);
     this.loop = { src, gain, mood, start: t };
     this.nextBarIndex = 0;
     this.lastRiffBar = -99;
@@ -179,18 +192,18 @@ export class AudioEngine {
       // [CLAUDE] ~25% of bar lines, never two bars in a row.
       if (i - this.lastRiffBar > 1 && Math.random() < RIFF_CHANCE) {
         const chord = (i % m.bars) % 4;
-        const buf = this.buffers[`riff-${L.mood}-${chord}-${Math.floor(Math.random() * 4)}`];
-        if (buf) { this._play(buf, t, this.music); this.lastRiffBar = i; }
+        const name = `riff-${L.mood}-${chord}-${Math.floor(Math.random() * 4)}`;
+        if (this.buffers[name]) { this._play(name, t, this.music); this.lastRiffBar = i; }
       }
     }
   }
 
-  _play(buf, t, dest, rate = 1) {
+  _play(name, t, dest, rate = 1) {
     const src = this.ctx.createBufferSource();
-    src.buffer = buf;
+    src.buffer = this.buffers[name];
     src.playbackRate.value = rate;
     src.connect(dest);
-    src.start(Math.max(t, this.ctx.currentTime));
+    src.start(Math.max(t, this.ctx.currentTime), this.offsets[name] || 0);
     return src;
   }
 
@@ -201,9 +214,9 @@ export class AudioEngine {
     if (!this.ctx || !this.loop) return;
     const m = MOODS[this.loop.mood];
     const { t, chord } = this._nextGrid(m.beat);
-    const buf = this.buffers[`wolf-${this.loop.mood}-${chord}`];
-    if (!buf) return;
-    this._play(buf, t, this.musicTop);
+    const name = `wolf-${this.loop.mood}-${chord}`;
+    if (!this.buffers[name]) return;
+    this._play(name, t, this.musicTop);
     const g = this.duck.gain;
     g.cancelScheduledValues(t - 0.03);
     g.setTargetAtTime(DUCK_LEVEL, t - 0.03, 0.01);
@@ -224,8 +237,8 @@ export class AudioEngine {
     while (!pcs.includes(((n % 12) + 12) % 12)) n++;
     if (n > 91) n -= 24;
     this.penPrev = n;
-    const buf = this.buffers[`pen-bell-${mood}`];
-    if (buf) this._play(buf, t, this.musicTop, Math.pow(2, (n - 72) / 12));
+    const name = `pen-bell-${mood}`;
+    if (this.buffers[name]) this._play(name, t, this.musicTop, Math.pow(2, (n - 72) / 12));
   }
 
   _noiseBuffer(sec) {

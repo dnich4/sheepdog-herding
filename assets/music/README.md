@@ -1,4 +1,5 @@
-<!-- [CLAUDE] Copied from the music thread's handoff. The generator scripts (render.py, export_game.py) live in the project files, not in this repo. -->
+<!-- [CLAUDE] Copied from the music thread's handoff. The generator scripts (render.py, export_game.py) and the WAV masters live in the project files, not in this repo. -->
+<!-- [CLAUDE] The game loads 48 kbps mono MP3s made from those WAVs by tools/encode_music.py, which also writes timing.json so loops and stings stay sample-accurate. Everything below about .wav applies to the .mp3 files. -->
 # Sheepdog BGM: game assets (approved by Dave)
 
 All files are 22.05 kHz mono 16-bit WAV. Regenerate them with `python3 export_game.py <outdir>` (needs `render.py` next to it, plus numpy and scipy). Both scripts are in `../`.

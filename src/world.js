@@ -116,12 +116,13 @@ export function buildWorld(level) {
   placeProp(world, 'hay_bale', minX - 2.4, maxZ - 2.6, -0.2, 0.7);
   placeProp(world, 'sign', P.x - g - 1.2, maxZ + 0.6, 0.2, 0);
 
-  // [CLAUDE] Shepherd stands beside the gate, looking out over the field.
+  // [CLAUDE] Shepherd stands beside the gate, leaning on the fence, looking out over the field.
+  // [CLAUDE] He's flush with the fence (gap smaller than a sheep) so sheep can't wedge in behind him.
   const shepherd = new Model('shepherd');
-  shepherd.root.position.set(P.x + g + 1.6, 0, maxZ + 1.4);
+  shepherd.root.position.set(P.x + g + 2.6, 0, maxZ + 0.65);
   shepherd.root.rotation.y = -0.35;
   scene.add(shepherd.root);
-  world.circles.push({ x: shepherd.root.position.x, z: shepherd.root.position.z, r: 0.5 });
+  world.circles.push({ x: shepherd.root.position.x, z: shepherd.root.position.z, r: 0.6 });
   world.shepherd = shepherd;
 
   // [CLAUDE] Lantern on a gate post, lit at night.
