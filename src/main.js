@@ -226,6 +226,11 @@ function updateBubble(dt) {
   b.style.top = ((1 - tmpV.y) / 2) * window.innerHeight + 'px';
 }
 
+// [CLAUDE] Run an audio call without letting an exception stop the game loop.
+function safeAudio(fn) {
+  try { fn(); } catch (e) { console.error('[audio]', e); }
+}
+
 // ---------------------------------------------------------------- [CLAUDE] dynamic camera
 
 function updateCamera(dt) {
@@ -304,7 +309,7 @@ function update(dt) {
   for (const w of wolves) {
     const wasAway = w.state === 'away';
     w.update(dt, ctx);
-    if (wasAway && w.state === 'stalk') { say('wolf!'); audio.wolfSting(); }
+    if (wasAway && w.state === 'stalk') { say('wolf!'); safeAudio(() => audio.wolfSting()); }
   }
 
   // [CLAUDE] Shepherd turns to watch the dog.
@@ -333,8 +338,10 @@ function update(dt) {
   const penned = alive.filter((s) => s.penned && !s.carried).length;
   if (penned > G.lastPenned && penned < alive.length && Math.random() < 0.5) say(['good dog', 'that\'s it', 'steady now'][Math.floor(Math.random() * 3)], 1.6);
   // [CLAUDE] One climbing harp note per newly penned sheep (rolled if several at once).
-  for (let i = G.lastPenned; i < penned; i++) audio.penNote();
+  // [CLAUDE] lastPenned is updated first, and audio errors are caught, so a sound bug can never freeze the game.
+  const newlyPenned = penned - G.lastPenned;
   G.lastPenned = penned;
+  for (let i = 0; i < newlyPenned; i++) safeAudio(() => audio.penNote());
   const allIn = alive.length > 0 && penned === alive.length;
 
   if (level.sandbox) {

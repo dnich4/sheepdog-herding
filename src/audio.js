@@ -267,10 +267,10 @@ export class AudioEngine {
     // [CLAUDE] Per-note lowpass + volume, read live from CONFIG.music so the [t] sliders apply instantly.
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.value = CONFIG.music.harpLowpass;
+    lp.frequency.value = CONFIG.music?.harpLowpass ?? 2200;
     lp.Q.value = 0.5;
     const g = this.ctx.createGain();
-    g.gain.value = CONFIG.music.harpVolume;
+    g.gain.value = CONFIG.music?.harpVolume ?? 0.8;
     lp.connect(g).connect(this.musicTop);
     this._play(name, when, lp, Math.pow(2, (n - 72) / 12));
   }

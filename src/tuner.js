@@ -40,11 +40,13 @@ const SLIDERS = [
 ];
 
 export function buildTuner(CONFIG, getGame) {
+  // [CLAUDE] Skip any slider whose setting is missing (e.g. a stale cached config.js) instead of crashing.
+  const SL = SLIDERS.filter(([grp, key]) => CONFIG[grp] && CONFIG[grp][key] !== undefined);
   const el = document.createElement('div');
   el.id = 'tuner';
   el.className = 'hidden';
   el.innerHTML = `<div class="tuner-head">tuning <span>[t] close</span></div>` +
-    SLIDERS.map(([grp, key, min, max, step, label], i) => `
+    SL.map(([grp, key, min, max, step, label], i) => `
       <label><span>${label}</span>
         <input type="range" min="${min}" max="${max}" step="${step}" data-i="${i}" value="${CONFIG[grp][key]}">
         <output>${CONFIG[grp][key]}</output></label>`).join('') +
@@ -56,7 +58,7 @@ export function buildTuner(CONFIG, getGame) {
 
   el.querySelectorAll('input').forEach((inp) => {
     inp.addEventListener('input', () => {
-      const [grp, key] = SLIDERS[Number(inp.dataset.i)];
+      const [grp, key] = SL[Number(inp.dataset.i)];
       CONFIG[grp][key] = Number(inp.value);
       inp.nextElementSibling.textContent = inp.value;
       getGame().flock?.forEach((s) => s.refreshConfig());
@@ -70,7 +72,7 @@ export function buildTuner(CONFIG, getGame) {
 
   el.querySelector('#tuner-copy').addEventListener('click', () => {
     const out = {};
-    for (const [grp, key] of SLIDERS) (out[grp] ||= {})[key] = CONFIG[grp][key];
+    for (const [grp, key] of SL) (out[grp] ||= {})[key] = CONFIG[grp][key];
     const text = JSON.stringify(out, null, 2);
     navigator.clipboard?.writeText(text);
     console.log(text);
