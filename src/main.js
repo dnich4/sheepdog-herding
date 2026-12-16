@@ -332,8 +332,8 @@ function update(dt) {
   const alive = flock.filter((s) => !s.lost);
   const penned = alive.filter((s) => s.penned && !s.carried).length;
   if (penned > G.lastPenned && penned < alive.length && Math.random() < 0.5) say(['good dog', 'that\'s it', 'steady now'][Math.floor(Math.random() * 3)], 1.6);
-  // [CLAUDE] One climbing pen bell per newly penned sheep.
-  for (let i = G.lastPenned; i < penned; i++) audio.penBell();
+  // [CLAUDE] One climbing harp note per newly penned sheep (rolled if several at once).
+  for (let i = G.lastPenned; i < penned; i++) audio.penNote();
   G.lastPenned = penned;
   const allIn = alive.length > 0 && penned === alive.length;
 

@@ -4,8 +4,6 @@
  "files": {
   "loop-day": 53.833333,
   "loop-night": 62.43551,
-  "pen-bell-day": 2.7,
-  "pen-bell-night": 2.7,
   "riff-day-0-0": 7.0,
   "riff-day-0-1": 7.0,
   "riff-day-0-2": 7.0,
@@ -45,6 +43,8 @@
   "wolf-night-0": 4.5,
   "wolf-night-1": 4.5,
   "wolf-night-2": 4.5,
-  "wolf-night-3": 4.5
+  "wolf-night-3": 4.5,
+  "pen-harp-day": 3.019002,
+  "pen-harp-night": 3.019002
  }
 }

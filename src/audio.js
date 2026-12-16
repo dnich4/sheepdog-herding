@@ -1,6 +1,6 @@
 // [CLAUDE] Music: pre-rendered N64-style loops (assets/music/*.mp3) played with WebAudio, plus musical events
 // [CLAUDE] locked to the loop's bar/beat clock: occasional riffs on downbeats, a wolf sting on the next beat,
-// [CLAUDE] and a climbing pen bell for each sheep penned. Spec: assets/music/README.md.
+// [CLAUDE] and a climbing harp note for each sheep penned (strummed when several go in at once). Spec: assets/music/README.md.
 // [CLAUDE] Sound effects (bark, baa, whistle, howl, chimes) are still synthesized live.
 
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -23,11 +23,12 @@ const CHORD_PCS = {
 const MUSIC_LEVEL = 0.7;
 const RIFF_CHANCE = 0.25;
 const DUCK_LEVEL = 0.55;
+const ROLL_GAP = 0.07;  // [CLAUDE] seconds between notes when several sheep are penned together
 
 function musicFiles() {
   const files = [];
   for (const mood of ['day', 'night']) {
-    files.push(`loop-${mood}`, `pen-bell-${mood}`);
+    files.push(`loop-${mood}`, `pen-harp-${mood}`);
     for (let c = 0; c < 4; c++) {
       files.push(`wolf-${mood}-${c}`);
       for (let v = 0; v < 4; v++) files.push(`riff-${mood}-${c}-${v}`);
@@ -79,6 +80,9 @@ export class AudioEngine {
     this.loop = null;        // [CLAUDE] { src, gain, mood, start }
     this.lastRiffBar = -99;
     this.nextBarIndex = 0;
+    this.riffs = [];
+    this.riffBlockUntil = 0;
+    this.lastPenTime = -1;
 
     this._decodeAll();
     this.timer = setInterval(() => this._schedule(), 100);
@@ -183,6 +187,7 @@ export class AudioEngine {
     this._maybeSwitch();
     const L = this.loop;
     if (!L) return;
+    this.riffs = this.riffs.filter((r) => r.end > this.ctx.currentTime);
     const m = MOODS[L.mood];
     const horizon = this.ctx.currentTime + 0.3;
     while (L.start + this.nextBarIndex * m.bar < horizon) {
@@ -193,7 +198,14 @@ export class AudioEngine {
       if (i - this.lastRiffBar > 1 && Math.random() < RIFF_CHANCE) {
         const chord = (i % m.bars) % 4;
         const name = `riff-${L.mood}-${chord}-${Math.floor(Math.random() * 4)}`;
-        if (this.buffers[name]) { this._play(name, t, this.music); this.lastRiffBar = i; }
+        if (this.buffers[name] && t >= this.riffBlockUntil) {
+          // [CLAUDE] Each riff gets its own gain so a wolf sting can cut it off.
+          const g = this.ctx.createGain();
+          g.connect(this.music);
+          const src = this._play(name, t, g);
+          this.riffs.push({ src, g, end: t + this.buffers[name].duration });
+          this.lastRiffBar = i;
+        }
       }
     }
   }
@@ -217,6 +229,13 @@ export class AudioEngine {
     const name = `wolf-${this.loop.mood}-${chord}`;
     if (!this.buffers[name]) return;
     this._play(name, t, this.musicTop);
+    // [CLAUDE] Cut any riff that would ring under the sting, and hold new riffs until the sting is over.
+    for (const r of this.riffs) {
+      if (r.end <= t) continue;
+      r.g.gain.setTargetAtTime(0, t, 0.03);
+      r.src.stop(t + 0.3);
+    }
+    this.riffBlockUntil = t + this.buffers[name].duration;
     const g = this.duck.gain;
     g.cancelScheduledValues(t - 0.03);
     g.setTargetAtTime(DUCK_LEVEL, t - 0.03, 0.01);
@@ -226,8 +245,9 @@ export class AudioEngine {
   // [CLAUDE] Call at level start so each level's pen bells start low again.
   resetPenMelody() { this.penPrev = 62; }
 
-  // [CLAUDE] Sheep penned: next chord tone above the previous bell, quantized to the next eighth note.
-  penBell() {
+  // [CLAUDE] Sheep penned: next chord tone above the previous note, quantized to the next eighth note.
+  // [CLAUDE] Several sheep in at once roll upward like a strummed harp chord, ROLL_GAP apart.
+  penNote() {
     if (!this.ctx || !this.loop) return;
     const mood = this.loop.mood;
     const m = MOODS[mood];
@@ -237,8 +257,11 @@ export class AudioEngine {
     while (!pcs.includes(((n % 12) + 12) % 12)) n++;
     if (n > 91) n -= 24;
     this.penPrev = n;
-    const name = `pen-bell-${mood}`;
-    if (this.buffers[name]) this._play(name, t, this.musicTop, Math.pow(2, (n - 72) / 12));
+    const name = `pen-harp-${mood}`;
+    let when = t;
+    if (this.lastPenTime > this.ctx.currentTime - 0.05) when = Math.max(t, this.lastPenTime + ROLL_GAP);
+    this.lastPenTime = when;
+    if (this.buffers[name]) this._play(name, when, this.musicTop, Math.pow(2, (n - 72) / 12));
   }
 
   _noiseBuffer(sec) {

@@ -18,7 +18,10 @@ out = os.path.join(os.path.dirname(__file__), '..', 'assets', 'music')
 TAIL = 0.5
 DELAY_SAMPLES = 1105  # [CLAUDE] LAME encoder delay 576 + decoder delay 529, measured by cross-correlation
 
-timing = {'delay': DELAY_SAMPLES / 22050, 'tail': TAIL, 'files': {}}
+# [CLAUDE] Merge into the existing timing.json so encoding one folder doesn't drop the other files.
+tpath = os.path.join(out, 'timing.json')
+timing = json.load(open(tpath)) if os.path.exists(tpath) else {'files': {}}
+timing.update({'delay': DELAY_SAMPLES / 22050, 'tail': TAIL})
 for name in sorted(os.listdir(src)):
     if not name.endswith('.wav'):
         continue
@@ -40,5 +43,5 @@ for name in sorted(os.listdir(src)):
     timing['files'][base] = round(len(data) / (params.sampwidth * params.nchannels) / rate, 6)
     print(base, timing['files'][base], 's')
 
-with open(os.path.join(out, 'timing.json'), 'w') as f:
+with open(tpath, 'w') as f:
     json.dump(timing, f, indent=1)

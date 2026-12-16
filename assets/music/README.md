@@ -1,4 +1,5 @@
 <!-- [CLAUDE] Copied from the music thread's handoff. The generator scripts (render.py, export_game.py) and the WAV masters live in the project files, not in this repo. -->
+<!-- [CLAUDE] Dec 16 changes requested by Dave: the pen bell is replaced by a plucked harp (pen-harp-<mood>, made by tools/make_harp.py, same C5 / repitch rules); several sheep penned together roll up 70 ms apart; a wolf sting cuts off any riff and holds new riffs until it ends. -->
 <!-- [CLAUDE] The game loads 48 kbps mono MP3s made from those WAVs by tools/encode_music.py, which also writes timing.json so loops and stings stay sample-accurate. Everything below about .wav applies to the .mp3 files. -->
 # Sheepdog BGM: game assets (approved by Dave)
 
