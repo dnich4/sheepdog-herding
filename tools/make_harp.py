@@ -24,8 +24,8 @@ def pluck(freq, dur, bright, seed):
 def note(mood):
     f = 440 * 2 ** ((72 - 69) / 12)
     dur = 3.0
-    bright = 3 if mood == 'day' else 6
-    s = pluck(f, dur, bright, 1) + 0.35 * pluck(f * 2.0006, dur, bright + 2, 2) + 0.25 * pluck(f * 1.0015, dur, bright, 3)
+    bright = 24 if mood == 'day' else 40  # [CLAUDE] smoothing passes at the 4x render rate
+    s = pluck(f, dur, bright, 1) + 0.12 * pluck(f * 2.0006, dur, bright + 8, 2) + 0.25 * pluck(f * 1.0015, dur, bright, 3)
     t = np.arange(len(s)) / sr
     s *= np.minimum(1, t / 0.003) * np.exp(-t * (1.1 if mood == 'day' else 1.4))
     # [CLAUDE] tiny room: a few soft echoes

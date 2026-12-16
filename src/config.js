@@ -26,6 +26,12 @@ export const CONFIG = {
     includePen: 0,     // [CLAUDE] 1 = always keep the pen gate in frame too
   },
 
+  // [CLAUDE] Live music mix settings (also in the [t] panel).
+  music: {
+    harpLowpass: 2200,   // [CLAUDE] Hz. Lower = darker, softer pen harp.
+    harpVolume: 0.8,
+  },
+
   dog: {
     radius: 0.45,
     maxSpeed: 12,

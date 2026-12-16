@@ -3,6 +3,8 @@
 // [CLAUDE] Note: personality overrides in CONFIG.personalities still win over these base sheep values.
 
 const SLIDERS = [
+  ['music', 'harpLowpass', 300, 8000, 50, 'harp tone (Hz)'],
+  ['music', 'harpVolume', 0, 1.5, 0.05, 'harp volume'],
   ['camera', 'minDist', 6, 40, 1, 'cam closest'],
   ['camera', 'maxDist', 15, 60, 1, 'cam farthest'],
   ['camera', 'padding', 0, 15, 0.5, 'cam padding'],

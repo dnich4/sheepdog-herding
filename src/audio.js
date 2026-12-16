@@ -3,6 +3,8 @@
 // [CLAUDE] and a climbing harp note for each sheep penned (strummed when several go in at once). Spec: assets/music/README.md.
 // [CLAUDE] Sound effects (bark, baa, whistle, howl, chimes) are still synthesized live.
 
+import { CONFIG } from './config.js';
+
 const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
 const MUSIC_DIR = 'assets/music/';
@@ -261,7 +263,16 @@ export class AudioEngine {
     let when = t;
     if (this.lastPenTime > this.ctx.currentTime - 0.05) when = Math.max(t, this.lastPenTime + ROLL_GAP);
     this.lastPenTime = when;
-    if (this.buffers[name]) this._play(name, when, this.musicTop, Math.pow(2, (n - 72) / 12));
+    if (!this.buffers[name]) return;
+    // [CLAUDE] Per-note lowpass + volume, read live from CONFIG.music so the [t] sliders apply instantly.
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = CONFIG.music.harpLowpass;
+    lp.Q.value = 0.5;
+    const g = this.ctx.createGain();
+    g.gain.value = CONFIG.music.harpVolume;
+    lp.connect(g).connect(this.musicTop);
+    this._play(name, when, lp, Math.pow(2, (n - 72) / 12));
   }
 
   _noiseBuffer(sec) {
