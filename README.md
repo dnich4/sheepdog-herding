@@ -36,7 +36,7 @@ Move slowly near sheep and the dog drops into a stalk, which moves the flock at 
 
 - **test field**: sandbox with no timer, a mixed flock, and the tuning panel. Use it to feel out the mechanics.
 - **morning meadow**: 6 calm sheep.
-- **bramble field**: flighty, stubborn and lead-ewe sheep, plus more bushes.
+- **bramble field**: flighty and stubborn sheep, plus more bushes.
 - **nightfall**: night with a wolf. Bark or get close to drive it off. If it grabs a sheep, bark to make it drop it.
 
 You earn stars for beating the par time, barking no more than the par count, and losing no sheep.

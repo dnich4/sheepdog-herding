@@ -235,31 +235,6 @@ export class AudioEngine {
     o.stop(t + dur + 0.3); vib.stop(t + dur + 0.3);
   }
 
-  // [CLAUDE] Lead ewe's bell: a few inharmonic partials with a fast decay, like a small tin sheep bell.
-  // [CLAUDE] vol 0..1 (scaled by how fast she moves), pan -1..1 (her left/right position on the field).
-  bell(vol = 0.5, pan = 0) {
-    if (!this.ctx) return;
-    const ctx = this.ctx;
-    const t = ctx.currentTime;
-    const f = 1150 + Math.random() * 60;
-    const out = ctx.createGain();
-    out.gain.value = 0.09 * vol;
-    const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-    if (panner) { panner.pan.value = Math.max(-1, Math.min(1, pan)); out.connect(panner).connect(this.sfx); }
-    else out.connect(this.sfx);
-    for (const [ratio, amp, decay] of [[1, 1, 0.5], [2.76, 0.5, 0.25], [5.4, 0.25, 0.12], [8.93, 0.12, 0.07]]) {
-      const o = ctx.createOscillator();
-      o.frequency.value = f * ratio;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(amp, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-      o.connect(g).connect(out);
-      o.start(t);
-      o.stop(t + decay + 0.05);
-    }
-  }
-
   // [CLAUDE] Shepherd's two-note whistle.
   whistle() {
     if (!this.ctx) return;

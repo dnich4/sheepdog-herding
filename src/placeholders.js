@@ -84,9 +84,6 @@ function sheepBase(wool, face, extra) {
 }
 
 const sheep = () => sheepBase('#ffffff', '#1a1820');
-const sheepLead = () => sheepBase('#ffffff', '#1a1820', (g) => {
-  g.add(mesh(new THREE.SphereGeometry(0.08, 6, 4), '#ffc21a', 0, 0.48, 0.5)); // [CLAUDE] bell
-});
 const sheepFlighty = () => sheepBase('#fff3d1', '#8a4b22');
 const sheepStubborn = () => sheepBase('#a9a4b8', '#1a1820', (g) => {
   g.add(mesh(new THREE.TorusGeometry(0.1, 0.04, 4, 8), '#8f7b5c', -0.15, 0.82, 0.62));
@@ -213,7 +210,6 @@ const sign = () => group(
 export const PLACEHOLDERS = {
   dog,
   sheep,
-  sheep_lead: sheepLead,
   sheep_flighty: sheepFlighty,
   sheep_stubborn: sheepStubborn,
   shepherd,

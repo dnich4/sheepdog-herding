@@ -81,7 +81,6 @@ The same naming also works on the dog, wolf and shepherd. If a rigged model has 
 
 You can skip these. Each one falls back to `sheep.glb` when it's missing.
 
-- `sheep_lead.glb`: the lead ewe the flock follows. A bell on her neck works well.
 - `sheep_flighty.glb`: bolts early. Maybe a brown face, smaller.
 - `sheep_stubborn.glb`: only moves when barked at. Maybe grey wool and curled horns.
 

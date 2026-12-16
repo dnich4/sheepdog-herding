@@ -76,7 +76,6 @@ export const CONFIG = {
     wSep: 14,
     wCoh: 0.55,
     wAli: 1.1,
-    wLead: 0.9,
     wWander: 1.6,
     calmDrag: 2.6,
     fleeDrag: 0.9,
@@ -88,7 +87,6 @@ export const CONFIG = {
     normal: {},
     flighty: { fleeRadius: 10.5, maxSpeed: 6.2, spookedSpeed: 9.5, wFlee: 36, spookMul: 1.6, waryMul: 1.5 },
     stubborn: { fleeRadius: 3.2, maxSpeed: 4.2, wFlee: 18, spookMul: 1.2, wCoh: 0.2, waryMul: 0.6 },
-    lead: { fleeRadius: 7, wCoh: 0.25 },
   },
 
   wolf: {
@@ -109,7 +107,6 @@ export const CONFIG = {
 export const MODELS = {
   dog:          { url: 'assets/models/dog.glb' },
   sheep:        { url: 'assets/models/sheep.glb' },
-  sheep_lead:   { url: 'assets/models/sheep_lead.glb', fallback: 'sheep' },
   sheep_flighty:{ url: 'assets/models/sheep_flighty.glb', fallback: 'sheep' },
   sheep_stubborn:{ url: 'assets/models/sheep_stubborn.glb', fallback: 'sheep' },
   shepherd:     { url: 'assets/models/shepherd.glb' },

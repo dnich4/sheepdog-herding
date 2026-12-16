@@ -136,7 +136,7 @@ export class Sheep {
   }
 
   update(dt, ctx) {
-    const { flock, dog, wolves, world, lead, audio } = ctx;
+    const { flock, dog, wolves, world, audio } = ctx;
     if (this.lost) return;
     if (this.carried) {
       const w = this.carried;
@@ -208,13 +208,6 @@ export class Sheep {
     ax += sx * C.wSep;
     az += sz * C.wSep;
 
-    // [CLAUDE] Followers drift toward the lead ewe when they are not too close already.
-    if (lead && lead !== this && !lead.lost && !lead.carried) {
-      const dx = lead.x - this.x, dz = lead.z - this.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 2.5 && d < 18) { ax += (dx / d) * C.wLead; az += (dz / d) * C.wLead; }
-    }
-
     // [CLAUDE] Calm behaviour: graze in place, sometimes amble a few steps.
     if (fear === 0 && !spooked) {
       this.wanderTimer -= dt;
@@ -266,16 +259,6 @@ export class Sheep {
     this.spook = Math.max(0, this.spook - dt);
     this.wary = Math.max(0, this.wary - W.decay * dt);
     this.penned = world.inPen(this.x, this.z);
-
-    // [CLAUDE] Lead ewe's bell clanks with her steps (about every 0.7 m), and tinkles now and then while grazing.
-    if (this.personality === 'lead' && audio) {
-      const sp = Math.hypot(this.vx, this.vz);
-      this.bellDist = (this.bellDist ?? 0) + sp * dt + dt * 0.12;
-      if (this.bellDist > 0.7 + this.rand() * 0.3) {
-        this.bellDist = 0;
-        audio.bell(Math.min(1, 0.25 + sp / 5), this.x / CONFIG.field.halfW);
-      }
-    }
 
     // [CLAUDE] Occasional baa, more likely when scared.
     this.baaTimer -= dt * (1 + fear * 4);

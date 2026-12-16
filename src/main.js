@@ -33,7 +33,6 @@ const G = {
   dog: null,
   flock: [],
   wolves: [],
-  lead: null,
   elapsed: 0,
   barks: 0,
   lostCount: 0,
@@ -133,7 +132,6 @@ function startLevel(index) {
     G.flock.push(s);
     scene.add(s.model.root);
   });
-  G.lead = G.flock.find((s) => s.personality === 'lead') || null;
 
   G.wolves = [];
   for (let i = 0; i < (level.wolves || 0); i++) spawnWolf((level.wolfDelay || 15) + i * 20);
@@ -298,7 +296,7 @@ function update(dt) {
 
   dog.update(dt, world, flock);
   const ctx = {
-    flock, dog, wolves, world, lead: G.lead, audio,
+    flock, dog, wolves, world, audio,
     onLost: () => { G.lostCount++; say('oh no...'); },
   };
   for (const s of flock) s.update(dt, ctx);

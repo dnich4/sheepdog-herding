@@ -35,7 +35,6 @@ const SLIDERS = [
   ['sheep', 'spookedSpeed', 1, 15, 0.1, 'spooked speed'],
   ['sheep', 'grazeSpeed', 0, 3, 0.05, 'amble speed'],
   ['sheep', 'calmDrag', 0, 8, 0.1, 'calm drag'],
-  ['sheep', 'wLead', 0, 4, 0.05, 'follow lead ewe'],
 ];
 
 export function buildTuner(CONFIG, getGame) {
