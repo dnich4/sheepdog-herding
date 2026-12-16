@@ -388,6 +388,9 @@ export class Wolf {
         this.vx = this.vz = 0;
         this.state = 'stalk';
         this.active = true;
+        // [CLAUDE] Move the model before showing it, or it flashes at its old spot (0,0) for a frame.
+        this.yaw = Math.atan2(-this.x, -this.z);
+        sync(this);
         this.model.root.visible = true;
         audio?.howl();
       }
