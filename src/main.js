@@ -96,7 +96,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (k === 'r' && (G.mode === 'playing' || G.mode === 'paused')) startLevel(G.levelIndex);
   if (k === 't' && G.mode === 'playing') tuner.toggle();
-  if (k === 'w' && G.mode === 'playing' && G.level.sandbox) spawnWolf(0.5);
+  if (k === 'w' && G.mode === 'playing') spawnWolf(0, 1);
   if (k === ' ' && G.mode === 'playing') { e.preventDefault(); tryBark(); }
 });
 
@@ -168,8 +168,8 @@ function startLevel(index) {
   }, 600);
 }
 
-function spawnWolf(delay) {
-  const w = new Wolf(delay);
+function spawnWolf(delay, spawnOffset = 5) {
+  const w = new Wolf(delay, Math.random, spawnOffset);
   G.wolves.push(w);
   G.world.scene.add(w.model.root);
 }

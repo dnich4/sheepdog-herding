@@ -100,6 +100,9 @@ export function buildWorld(level) {
   addFence(minX, maxZ, P.x - g, maxZ);
   addFence(P.x + g, maxZ, maxX, maxZ);
 
+  // [CLAUDE] Invisible bar across the gate that only wolves collide with, so they can't get into the pen.
+  world.segments.push({ ax: P.x - g, az: maxZ, bx: P.x + g, bz: maxZ, wolfOnly: true });
+
   for (const sx of [-1, 1]) {
     const gp = new Model('gate_post');
     gp.root.position.set(P.x + sx * g, 0, maxZ);

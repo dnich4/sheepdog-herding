@@ -22,7 +22,7 @@ python -m http.server 8000
 | mouse | the dog runs to the cursor |
 | click / space | bark. Each bark makes nearby sheep warier for a while |
 | t | tuning sliders (live) |
-| w | spawn a wolf (test field only) |
+| w | spawn a wolf right at the field edge (any level) |
 | r | restart level |
 | v | toggle dynamic / fixed camera |
 | c | toggle CRT filter |

@@ -7,9 +7,10 @@ import { Model } from './assets.js';
 const TAU = Math.PI * 2;
 
 // [CLAUDE] Push a circle out of fence segments and round obstacles, and cancel velocity into the wall.
-export function collide(a, r, world, skipPerimeter = false) {
+// [CLAUDE] isWolf: wolves slip through the perimeter fence, but a wolf-only bar across the gate keeps them out of the pen.
+export function collide(a, r, world, isWolf = false) {
   for (const s of world.segments) {
-    if (skipPerimeter && s.perimeter) continue;
+    if (isWolf ? s.perimeter : s.wolfOnly) continue;
     const ex = s.bx - s.ax, ez = s.bz - s.az;
     const len2 = ex * ex + ez * ez;
     let t = ((a.x - s.ax) * ex + (a.z - s.az) * ez) / len2;
@@ -40,6 +41,19 @@ function face(agent, dt, rate = 10) {
   let d = target - agent.yaw;
   d = ((d + Math.PI) % TAU + TAU) % TAU - Math.PI;
   agent.yaw += d * Math.min(1, dt * rate);
+}
+
+// [CLAUDE] Does the segment (ax,az)-(bx,bz) pass through the axis-aligned box? (Liang-Barsky clip)
+function segHitsBox(ax, az, bx, bz, b) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dz = bz - az;
+  for (const [p, q] of [[-dx, ax - b.minX], [dx, b.maxX - ax], [-dz, az - b.minZ], [dz, b.maxZ - az]]) {
+    if (p === 0) { if (q < 0) return false; continue; }
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; }
+    else { if (t < t0) return false; if (t < t1) t1 = t; }
+  }
+  return true;
 }
 
 function sync(agent) {
@@ -274,7 +288,9 @@ export class Sheep {
 
 // [CLAUDE] Wolf states: away (off field, waiting) -> stalk -> chase -> carry (has a sheep) / flee (driven off) -> away.
 export class Wolf {
-  constructor(delay, rand = Math.random) {
+  // [CLAUDE] spawnOffset: how far outside the fence it appears (manual test spawns use 1 m so you see it at once).
+  constructor(delay, rand = Math.random, spawnOffset = 5) {
+    this.spawnOffset = spawnOffset;
     this.model = new Model('wolf');
     this.model.root.visible = false;
     this.x = 0; this.z = 0; this.vx = 0; this.vz = 0; this.yaw = 0;
@@ -315,12 +331,37 @@ export class Wolf {
     return Math.abs(this.x) > halfW + 4 || this.z < -halfD - 4 || this.z > halfD + 4;
   }
 
-  _moveTo(tx, tz, speed, dt) {
-    const dx = tx - this.x, dz = tz - this.z;
-    const d = Math.hypot(dx, dz) || 1e-3;
+  // [CLAUDE] If the straight line to the target crosses the pen, head for the best pen corner first.
+  _route(tx, tz, world) {
+    const p = world.pen;
+    // [CLAUDE] Shrink the avoid-margin when the wolf is already hugging the pen, or every path would "hit" it.
+    const gapX = Math.max(p.minX - this.x, this.x - p.maxX, 0), gapZ = Math.max(p.minZ - this.z, this.z - p.maxZ, 0);
+    const m = Math.max(0, Math.min(1.2, Math.hypot(gapX, gapZ) - 0.05));
+    const box = { minX: p.minX - m, maxX: p.maxX + m, minZ: p.minZ - m, maxZ: p.maxZ + m };
+    if (!segHitsBox(this.x, this.z, tx, tz, box)) return { x: tx, z: tz };
+    const c = 2.2;
+    const corners = [
+      { x: p.minX - c, z: p.minZ - c }, { x: p.maxX + c, z: p.minZ - c },
+      { x: p.minX - c, z: p.maxZ + c }, { x: p.maxX + c, z: p.maxZ + c },
+    ];
+    let best = null, bestCost = Infinity;
+    for (const k of corners) {
+      if (Math.hypot(k.x - this.x, k.z - this.z) < 0.8) continue;
+      if (segHitsBox(this.x, this.z, k.x, k.z, box)) continue;
+      const cost = Math.hypot(k.x - this.x, k.z - this.z) + Math.hypot(tx - k.x, tz - k.z);
+      if (cost < bestCost) { bestCost = cost; best = k; }
+    }
+    return best || { x: tx, z: tz };
+  }
+
+  _moveTo(tx, tz, speed, dt, world) {
+    const d = Math.hypot(tx - this.x, tz - this.z) || 1e-3;
+    const wp = world ? this._route(tx, tz, world) : { x: tx, z: tz };
+    const dx = wp.x - this.x, dz = wp.z - this.z;
+    const dw = Math.hypot(dx, dz) || 1e-3;
     const k = 1 - Math.exp(-6 * dt);
-    this.vx += ((dx / d) * speed - this.vx) * k;
-    this.vz += ((dz / d) * speed - this.vz) * k;
+    this.vx += ((dx / dw) * speed - this.vx) * k;
+    this.vz += ((dz / dw) * speed - this.vz) * k;
     this.x += this.vx * dt;
     this.z += this.vz * dt;
     return d;
@@ -338,9 +379,9 @@ export class Wolf {
         // [CLAUDE] Enter from the side or back edge farthest from the dog.
         const { halfW, halfD } = CONFIG.field;
         const spots = [
-          { x: -halfW - 5, z: (this.rand() * 2 - 1) * halfD * 0.8 },
-          { x: halfW + 5, z: (this.rand() * 2 - 1) * halfD * 0.8 },
-          { x: (this.rand() * 2 - 1) * halfW * 0.8, z: -halfD - 5 },
+          { x: -halfW - this.spawnOffset, z: (this.rand() * 2 - 1) * halfD * 0.8 },
+          { x: halfW + this.spawnOffset, z: (this.rand() * 2 - 1) * halfD * 0.8 },
+          { x: (this.rand() * 2 - 1) * halfW * 0.8, z: -halfD - this.spawnOffset },
         ];
         spots.sort((a, b) => Math.hypot(b.x - dog.x, b.z - dog.z) - Math.hypot(a.x - dog.x, a.z - dog.z));
         Object.assign(this, spots[0]);
@@ -372,7 +413,7 @@ export class Wolf {
       if (!this.prey) { this.state = 'flee'; }
       else {
         const chasing = this.state === 'chase';
-        const d = this._moveTo(this.prey.x, this.prey.z, chasing ? W.chaseSpeed : W.stalkSpeed, dt);
+        const d = this._moveTo(this.prey.x, this.prey.z, chasing ? W.chaseSpeed : W.stalkSpeed, dt, world);
         if (!chasing && d < W.chaseDist) this.state = 'chase';
         if (d < W.grabDist) {
           this.state = 'carry';
@@ -383,7 +424,7 @@ export class Wolf {
       }
     } else if (this.state === 'carry') {
       const t = this._edgeTarget();
-      this._moveTo(t.x, t.z, W.carrySpeed, dt);
+      this._moveTo(t.x, t.z, W.carrySpeed, dt, world);
       if (this._outside()) {
         this.prey.lost = true;
         this.prey.carried = null;
@@ -395,11 +436,11 @@ export class Wolf {
       }
     } else if (this.state === 'flee') {
       const t = this._edgeTarget();
-      this._moveTo(t.x, t.z, W.fleeSpeed, dt);
+      this._moveTo(t.x, t.z, W.fleeSpeed, dt, world);
       if (this._outside()) { this.state = 'away'; this.timer = W.respawn; }
     }
 
-    // [CLAUDE] Wolves slip through the perimeter fence but not the pen.
+    // [CLAUDE] Wolves slip through the perimeter fence but not the pen or its gate.
     collide(this, W.radius, world, true);
     face(this, dt, 8);
     const sp = Math.hypot(this.vx, this.vz);
