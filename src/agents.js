@@ -264,6 +264,16 @@ export class Sheep {
     this.spook = Math.max(0, this.spook - dt);
     this.penned = world.inPen(this.x, this.z);
 
+    // [CLAUDE] Lead ewe's bell clanks with her steps (about every 0.7 m), and tinkles now and then while grazing.
+    if (this.personality === 'lead' && audio) {
+      const sp = Math.hypot(this.vx, this.vz);
+      this.bellDist = (this.bellDist ?? 0) + sp * dt + dt * 0.12;
+      if (this.bellDist > 0.7 + this.rand() * 0.3) {
+        this.bellDist = 0;
+        audio.bell(Math.min(1, 0.25 + sp / 5), this.x / CONFIG.field.halfW);
+      }
+    }
+
     // [CLAUDE] Occasional baa, more likely when scared.
     this.baaTimer -= dt * (1 + fear * 4);
     if (this.baaTimer <= 0) { this.baaTimer = 8 + this.rand() * 25; audio?.baa(this.personality); }

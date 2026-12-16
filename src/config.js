@@ -12,6 +12,20 @@ export const CONFIG = {
   // [CLAUDE] Sizes are multiples of 2 so 2 m fence sections fit exactly.
   pen: { x: 0, z: -11, halfW: 6, halfD: 4, gateHalf: 2 },
 
+  // [CLAUDE] Dynamic camera: frames the dog plus every loose sheep, pushes in when they bunch up or the dog stalks.
+  // [CLAUDE] Distances are along the fixed view angle, in meters. [v] toggles dynamic vs the fixed whole-field view.
+  camera: {
+    dynamic: true,
+    minDist: 14,       // [CLAUDE] closest the camera gets (bigger = never too close)
+    maxDist: 44,       // [CLAUDE] farthest (about the whole-field view)
+    padding: 5,        // [CLAUDE] meters of margin around the dog and sheep
+    stalkZoom: 0.85,   // [CLAUDE] distance multiplier while stalking (smaller = push in more)
+    panRate: 2.2,      // [CLAUDE] how fast the camera recenters (per second)
+    zoomInRate: 0.7,   // [CLAUDE] how fast it pushes in. Slow, so it never feels twitchy
+    zoomOutRate: 2.5,  // [CLAUDE] how fast it pulls out. Fast, so a bolting sheep never leaves the frame
+    includePen: 0,     // [CLAUDE] 1 = always keep the pen gate in frame too
+  },
+
   dog: {
     radius: 0.45,
     maxSpeed: 12,

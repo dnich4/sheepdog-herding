@@ -3,6 +3,14 @@
 // [CLAUDE] Note: personality overrides in CONFIG.personalities still win over these base sheep values.
 
 const SLIDERS = [
+  ['camera', 'minDist', 6, 40, 1, 'cam closest'],
+  ['camera', 'maxDist', 15, 60, 1, 'cam farthest'],
+  ['camera', 'padding', 0, 15, 0.5, 'cam padding'],
+  ['camera', 'stalkZoom', 0.5, 1, 0.05, 'cam stalk zoom'],
+  ['camera', 'panRate', 0.2, 8, 0.1, 'cam pan speed'],
+  ['camera', 'zoomInRate', 0.1, 5, 0.1, 'cam push-in speed'],
+  ['camera', 'zoomOutRate', 0.1, 8, 0.1, 'cam pull-out speed'],
+  ['camera', 'includePen', 0, 1, 1, 'cam keep pen'],
   ['dog', 'maxSpeed', 4, 20, 0.5, 'dog speed'],
   ['dog', 'response', 1, 20, 0.5, 'dog snappiness'],
   ['dog', 'stalkSpeed', 0, 3, 0.05, 'stalk below m/s'],
@@ -36,7 +44,7 @@ export function buildTuner(CONFIG, getGame) {
       <label><span>${label}</span>
         <input type="range" min="${min}" max="${max}" step="${step}" data-i="${i}" value="${CONFIG[grp][key]}">
         <output>${CONFIG[grp][key]}</output></label>`).join('') +
-    `<button id="tuner-copy">copy values</button> <button id="tuner-wolf">spawn wolf</button>`;
+    `<button id="tuner-cam"></button> <button id="tuner-copy">copy values</button> <button id="tuner-wolf">spawn wolf</button>`;
   document.body.appendChild(el);
 
   // [CLAUDE] Keep clicks on the panel from also barking.
@@ -51,6 +59,11 @@ export function buildTuner(CONFIG, getGame) {
     });
   });
 
+  const camBtn = el.querySelector('#tuner-cam');
+  const syncCam = () => { camBtn.textContent = CONFIG.camera.dynamic ? 'camera: dynamic [v]' : 'camera: fixed [v]'; };
+  syncCam();
+  camBtn.addEventListener('click', () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'v' })));
+
   el.querySelector('#tuner-copy').addEventListener('click', () => {
     const out = {};
     for (const [grp, key] of SLIDERS) (out[grp] ||= {})[key] = CONFIG[grp][key];
@@ -64,6 +77,7 @@ export function buildTuner(CONFIG, getGame) {
 
   return {
     toggle() { el.classList.toggle('hidden'); },
+    sync: syncCam,
     hide() { el.classList.add('hidden'); },
     onRebuild() { /* [CLAUDE] values persist across restarts on purpose */ },
   };

@@ -24,6 +24,7 @@ python -m http.server 8000
 | t | tuning sliders (live) |
 | w | spawn a wolf (test field only) |
 | r | restart level |
+| v | toggle dynamic / fixed camera |
 | c | toggle CRT filter |
 | p | toggle low-res pixels |
 | m | toggle music |

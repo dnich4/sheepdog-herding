@@ -46,6 +46,11 @@ const G = {
 
 // ---------------------------------------------------------------- [CLAUDE] layout
 
+// [CLAUDE] The camera always looks down the same angle; only its target point and distance change.
+const CAM_DIR = new THREE.Vector3(0, 36, 26).normalize();
+const CAM_PITCH = Math.atan2(36, 26);
+const camState = { center: new THREE.Vector3(0, 0, 0.8), dist: 44, fixedDist: 44, snap: true };
+
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
@@ -55,6 +60,7 @@ function resize() {
   camera.position.set(0, 36 * k, 26 * k);
   camera.lookAt(camLook);
   camera.updateProjectionMatrix();
+  camState.fixedDist = camera.position.distanceTo(camLook);
   post.resize(w, h);
 }
 window.addEventListener('resize', resize);
@@ -84,6 +90,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'm') { const on = audio.toggleMusic(); say(on ? 'music on' : 'music off', 1); }
   if (k === 'p') { post.pixelated = !post.pixelated; resize(); }
   if (k === 'c') post.crtOn = !post.crtOn;
+  if (k === 'v') { CONFIG.camera.dynamic = !CONFIG.camera.dynamic; tuner.sync(); say(CONFIG.camera.dynamic ? 'camera: dynamic' : 'camera: fixed', 1.2); }
   if (k === 'escape') {
     if (G.mode === 'playing') pause();
     else if (G.mode === 'paused') resume();
@@ -152,6 +159,7 @@ function startLevel(index) {
   hud.classList.remove('hidden');
   $('hud-level').textContent = level.name;
   G.mode = 'playing';
+  camState.snap = true;
   tuner.onRebuild(G);
 
   setTimeout(() => {
@@ -223,11 +231,61 @@ function updateBubble(dt) {
   b.style.top = ((1 - tmpV.y) / 2) * window.innerHeight + 'px';
 }
 
+// ---------------------------------------------------------------- [CLAUDE] dynamic camera
+
+function updateCamera(dt) {
+  const C = CONFIG.camera;
+  let cx, cz, dist;
+  if (!C.dynamic || !G.dog) {
+    cx = camLook.x; cz = camLook.z; dist = camState.fixedDist;
+  } else {
+    // [CLAUDE] Bounding box of the dog, every sheep not yet penned, and any wolf on the field.
+    let minX = G.dog.x, maxX = G.dog.x, minZ = G.dog.z, maxZ = G.dog.z;
+    const add = (x, z) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); };
+    for (const s of G.flock) if (!s.lost && (!s.penned || s.carried)) add(s.x, s.z);
+    for (const w of G.wolves) if (w.active) add(w.x, w.z);
+    if (C.includePen) add(CONFIG.pen.x, CONFIG.pen.z + CONFIG.pen.halfD);
+    const pad = C.padding;
+    minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+    cx = (minX + maxX) / 2;
+    cz = (minZ + maxZ) / 2;
+    // [CLAUDE] Distance needed to fit the box: width against the horizontal FOV, depth against the vertical
+    // [CLAUDE] FOV foreshortened by the view pitch.
+    const vHalf = THREE.MathUtils.degToRad(camera.fov / 2);
+    const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+    const dW = (maxX - minX) / (2 * Math.tan(hHalf));
+    const dD = ((maxZ - minZ) * Math.sin(CAM_PITCH)) / (2 * Math.tan(vHalf));
+    dist = Math.max(dW, dD);
+    if (G.dog.stalking) dist *= C.stalkZoom;
+    dist = THREE.MathUtils.clamp(dist, C.minDist, Math.min(C.maxDist, camState.fixedDist));
+    // [CLAUDE] Don't waste the frame on space outside the field: keep the view's edges near the fence.
+    const { halfW, halfD } = CONFIG.field;
+    const visW = dist * Math.tan(hHalf), visD = (dist * Math.tan(vHalf)) / Math.sin(CAM_PITCH);
+    const slack = 3;
+    cx = halfW + slack > visW ? THREE.MathUtils.clamp(cx, -halfW - slack + visW, halfW + slack - visW) : 0;
+    cz = halfD + slack > visD ? THREE.MathUtils.clamp(cz, -halfD - slack + visD, halfD + slack - visD) : camLook.z;
+  }
+  if (camState.snap) {
+    camState.center.set(cx, 0, cz);
+    camState.dist = dist;
+    camState.snap = false;
+  } else {
+    const kp = 1 - Math.exp(-C.panRate * dt);
+    camState.center.x += (cx - camState.center.x) * kp;
+    camState.center.z += (cz - camState.center.z) * kp;
+    const rate = dist > camState.dist ? C.zoomOutRate : C.zoomInRate;
+    camState.dist += (dist - camState.dist) * (1 - Math.exp(-rate * dt));
+  }
+  camera.position.copy(camState.center).addScaledVector(CAM_DIR, camState.dist);
+  camera.lookAt(camState.center);
+}
+
 // ---------------------------------------------------------------- [CLAUDE] main update
 
 function update(dt) {
   const { world, dog, flock, wolves, level } = G;
   G.elapsed += dt;
+  updateCamera(dt);
 
   if (pointer.has) {
     raycaster.setFromCamera(pointer.ndc, camera);
@@ -377,6 +435,7 @@ function hideOverlay() { overlay.classList.add('hidden'); }
 
 function showTitle() {
   G.mode = 'title';
+  resize();
   tuner.hide();
   hud.classList.add('hidden');
   if (!G.world) {
@@ -396,7 +455,7 @@ function showTitle() {
       the dog follows your mouse · click or space to bark<br>
       sheep move away from you, so steer by where you stand<br>
       barking pushes hard but scatters the flock<br>
-      [m] music · [c] crt · [p] pixels · [esc] pause
+      [m] music · [c] crt · [p] pixels · [v] camera · [esc] pause
     </p>`);
 }
 
@@ -485,4 +544,4 @@ async function boot() {
 boot();
 
 // [CLAUDE] Exposed for debugging and automated smoke tests.
-window.__game = { G, startLevel, tryBark, CONFIG };
+window.__game = { G, startLevel, tryBark, CONFIG, cam: camState };
