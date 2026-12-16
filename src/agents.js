@@ -331,27 +331,61 @@ export class Wolf {
     return Math.abs(this.x) > halfW + 4 || this.z < -halfD - 4 || this.z > halfD + 4;
   }
 
-  // [CLAUDE] If the straight line to the target crosses the pen, head for the best pen corner first.
+  // [CLAUDE] If the straight line to the target crosses the pen, take the shortest path around it:
+  // [CLAUDE] a tiny visibility graph of start, the pen's 4 outer corners and the target, then head for
+  // [CLAUDE] the first waypoint. (A greedy "nearest corner" pick could flip-flop between two corners.)
   _route(tx, tz, world) {
     const p = world.pen;
-    // [CLAUDE] Shrink the avoid-margin when the wolf is already hugging the pen, or every path would "hit" it.
-    const gapX = Math.max(p.minX - this.x, this.x - p.maxX, 0), gapZ = Math.max(p.minZ - this.z, this.z - p.maxZ, 0);
-    const m = Math.max(0, Math.min(1.2, Math.hypot(gapX, gapZ) - 0.05));
+    // [CLAUDE] Margin a bit under the wolf/sheep radius (0.55): neither can stand inside this box,
+    // [CLAUDE] so a sheep pressed against the pen is still a reachable target.
+    const m = 0.5;
     const box = { minX: p.minX - m, maxX: p.maxX + m, minZ: p.minZ - m, maxZ: p.maxZ + m };
-    if (!segHitsBox(this.x, this.z, tx, tz, box)) return { x: tx, z: tz };
-    const c = 2.2;
-    const corners = [
-      { x: p.minX - c, z: p.minZ - c }, { x: p.maxX + c, z: p.minZ - c },
-      { x: p.minX - c, z: p.maxZ + c }, { x: p.maxX + c, z: p.maxZ + c },
-    ];
-    let best = null, bestCost = Infinity;
-    for (const k of corners) {
-      if (Math.hypot(k.x - this.x, k.z - this.z) < 0.8) continue;
-      if (segHitsBox(this.x, this.z, k.x, k.z, box)) continue;
-      const cost = Math.hypot(k.x - this.x, k.z - this.z) + Math.hypot(tx - k.x, tz - k.z);
-      if (cost < bestCost) { bestCost = cost; best = k; }
+    if (!segHitsBox(this.x, this.z, tx, tz, box)) { this._side = 0; return { x: tx, z: tz }; }
+    // [CLAUDE] Hugging the pen (inside the margin): step straight out from the nearest side first,
+    // [CLAUDE] so the wolf never grinds along the fence.
+    const inX = this.x > box.minX && this.x < box.maxX, inZ = this.z > box.minZ && this.z < box.maxZ;
+    if (inX && inZ) {
+      const out = [
+        { d: this.x - box.minX, x: box.minX - 0.3, z: this.z }, { d: box.maxX - this.x, x: box.maxX + 0.3, z: this.z },
+        { d: this.z - box.minZ, x: this.x, z: box.minZ - 0.3 }, { d: box.maxZ - this.z, x: this.x, z: box.maxZ + 0.3 },
+      ].sort((a, b) => a.d - b.d)[0];
+      return { x: out.x, z: out.z };
     }
-    return best || { x: tx, z: tz };
+    const c = 2.2;
+    const nodes = [
+      { x: this.x, z: this.z },
+      { x: p.minX - c, z: p.minZ - c }, { x: p.maxX + c, z: p.minZ - c },
+      { x: p.maxX + c, z: p.maxZ + c }, { x: p.minX - c, z: p.maxZ + c },
+      { x: tx, z: tz },
+    ];
+    const N = nodes.length, dist = Array(N).fill(Infinity), prev = Array(N).fill(-1), done = Array(N).fill(false);
+    dist[0] = 0;
+    for (let iter = 0; iter < N; iter++) {
+      let u = -1;
+      for (let i = 0; i < N; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+      if (u < 0 || dist[u] === Infinity) break;
+      done[u] = true;
+      for (let v = 0; v < N; v++) {
+        if (done[v] || segHitsBox(nodes[u].x, nodes[u].z, nodes[v].x, nodes[v].z, box)) continue;
+        let d = dist[u] + Math.hypot(nodes[v].x - nodes[u].x, nodes[v].z - nodes[u].z);
+        // [CLAUDE] Commitment: once going round one way, switching costs extra, so a target that slides
+        // [CLAUDE] along the far side (a fleeing sheep) doesn't make the wolf dither between two corners.
+        if (u === 0 && v >= 1 && v <= 4 && this._side && this._side !== v) d += 6;
+        if (d < dist[v]) { dist[v] = d; prev[v] = u; }
+      }
+    }
+    if (prev[N - 1] < 0) return { x: tx, z: tz };
+    let v = N - 1;
+    while (prev[v] !== 0) v = prev[v];
+    this._side = v;
+    // [CLAUDE] Already standing on that corner: aim past it at the following waypoint.
+    if (Math.hypot(nodes[v].x - this.x, nodes[v].z - this.z) < 0.4) {
+      let w = N - 1;
+      while (prev[w] !== v && prev[w] >= 0) w = prev[w];
+      if (w >= 1 && w <= 4) this._side = w;
+      return nodes[w];
+    }
+    return nodes[v];
   }
 
   _moveTo(tx, tz, speed, dt, world) {
