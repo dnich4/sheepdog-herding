@@ -25,3 +25,7 @@ Scope agreed on Dec 15:
 - Feel first. If flocking or barking feels wrong, fix that before adding anything.
 - Art drops in one file at a time. Nothing has to be finished to keep testing.
 - Cut stretch goals freely. A smaller, polished game is better than a bigger, rough one.
+
+## Backlog
+
+- **Procedural turn curl (pending Dave's rigged dog and wolf; Dave approves once they're in the game).** After the AnimationMixer update each frame, measure the yaw rate, smooth and clamp it, and add a sideways bend across the spine chain on top of the gait clip. The bend spreads from hips to head with the head leading most, and the tail bends the opposite way. At higher speeds the body can also roll into the turn. Bone names get confirmed when the rig exists. Not to be built against the placeholders.

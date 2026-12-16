@@ -123,6 +123,10 @@ The wolf uses the same clips. It plays `stalk` while creeping up on a sheep, the
 
 Export settings for animated models: Animation ✓, Export all actions (or NLA tracks) ✓, Always Sample Animations ✓, Shape Keys off unless you use them.
 
+### Rig request: a clean spine chain (for a possible turn curl later)
+
+Please give the dog (and so the wolf) a single unbranched chain from hips to head and on into the tail, with consistent bone roll along it. Something like `spine1`, `spine2`, `spine3`, `neck`, `head`, `tail1`, `tail2`... (exact names can be confirmed once the rig exists). This leaves room for the turn curl in the backlog (see `docs/PLAN.md`). The curl is **pending your models** and won't be built against the placeholders.
+
 ### Shepherd
 
 Idle, plus Whistle (one-shot) and Cheer (one-shot, falls back to `wave`). All optional, since he can be a static prop. If he has a `head` object or bone, the code nods it.
