@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>sheepdog</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- [CLAUDE] three.js is vendored in lib/ so the game works offline and on GitHub Pages with no build step. -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./lib/three/three.module.js",
+        "three/addons/": "./lib/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <!-- [CLAUDE] In-game HUD. Hidden until a level starts. -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div id="hud-level">level</div>
+      <div><span class="label">time</span> <span id="hud-time">0:00</span></div>
+      <div><span class="label">penned</span> <span id="hud-penned">0/0</span></div>
+      <div><span class="label">lost</span> <span id="hud-lost">0</span></div>
+      <div><span class="label">barks</span> <span id="hud-barks">0</span></div>
+    </div>
+    <div class="hud-right">
+      <div>[m] music</div>
+      <div>[c] crt</div>
+      <div>[p] pixels</div>
+      <div>[t] tuning</div>
+      <div>[esc] pause</div>
+    </div>
+    <div id="stamina"><div id="stamina-fill"></div><span>bark</span></div>
+    <div id="bubble" class="hidden"></div>
+  </div>
+
+  <!-- [CLAUDE] Overlay screens: title, level select, pause, results. Filled in by ui code in main.js. -->
+  <div id="overlay">
+    <div class="panel">
+      <h1>sheepdog</h1>
+      <p class="sub">a small lofi herding game</p>
+      <p id="loading">loading...</p>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
