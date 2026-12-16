@@ -20,7 +20,7 @@ python -m http.server 8000
 | Input | Action |
 |---|---|
 | mouse | the dog runs to the cursor |
-| click / space | bark (uses stamina) |
+| click / space | bark. Each bark makes nearby sheep warier for a while |
 | t | tuning sliders (live) |
 | w | spawn a wolf (test field only) |
 | r | restart level |

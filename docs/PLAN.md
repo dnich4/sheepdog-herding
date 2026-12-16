@@ -6,6 +6,7 @@ Scope agreed on Dec 15:
 - **Should:** night level with one wolf, 3-star scoring, 3–4 levels, lofi music and SFX.
 - **Stretch:** sheep personalities, stream/bridge, shepherd whistle goals.
 - **Cut:** a walking shepherd. He's a static prop by the pen.
+- **Changed Dec 16:** the bark stamina meter was cut. Barking now costs you through sheep wariness, which builds with each bark and fades slowly.
 
 **Status after night 1:** every Must and Should is in, with placeholder art. Sheep personalities (stretch) are in too. The CRT filter, the speed-based gait system and the auto-stalk are done. That leaves the rest of the week for your art, feel tuning and polish.
 

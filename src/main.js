@@ -180,11 +180,7 @@ function spawnWolf(delay) {
 
 function tryBark() {
   const dog = G.dog;
-  if (!dog.canBark()) {
-    $('stamina').classList.add('low');
-    setTimeout(() => $('stamina').classList.remove('low'), 250);
-    return;
-  }
+  if (!dog.canBark()) return;
   dog.bark();
   audio.bark();
   G.barks++;
@@ -356,14 +352,13 @@ function update(dt) {
 }
 
 function updateHud(penned) {
-  const { level, dog } = G;
+  const { level } = G;
   const t = level.time > 0 ? Math.max(0, level.time - G.elapsed) : G.elapsed;
   const mm = Math.floor(t / 60), ss = Math.floor(t % 60).toString().padStart(2, '0');
   $('hud-time').textContent = `${mm}:${ss}`;
   $('hud-penned').textContent = `${penned}/${G.flock.length}`;
   $('hud-lost').textContent = G.lostCount;
   $('hud-barks').textContent = G.barks;
-  $('stamina-fill').style.width = `${Math.round(dog.stamina * 100)}%`;
 }
 
 // ---------------------------------------------------------------- [CLAUDE] results and scoring

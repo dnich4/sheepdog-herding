@@ -52,7 +52,6 @@ export class Dog {
     this.model = new Model('dog');
     this.x = x; this.z = z; this.vx = 0; this.vz = 0; this.yaw = Math.PI;
     this.target = null;
-    this.stamina = 1;
     this.barkCooldown = 0;
   }
 
@@ -75,7 +74,6 @@ export class Dog {
     collide(this, C.radius, world);
 
     this.barkCooldown -= dt;
-    this.stamina = Math.min(1, this.stamina + CONFIG.bark.regen * dt);
 
     face(this, dt, 12);
     const sp = Math.hypot(this.vx, this.vz);
@@ -88,11 +86,10 @@ export class Dog {
   }
 
   canBark() {
-    return this.barkCooldown <= 0 && this.stamina >= CONFIG.bark.cost;
+    return this.barkCooldown <= 0;
   }
 
   bark() {
-    this.stamina -= CONFIG.bark.cost;
     this.barkCooldown = CONFIG.bark.cooldown;
     this.model.trigger('bark', 0.4);
   }
@@ -106,6 +103,7 @@ export class Sheep {
     this.x = x; this.z = z; this.vx = 0; this.vz = 0;
     this.yaw = rand() * TAU;
     this.spook = 0;
+    this.wary = 0;          // [CLAUDE] 0..1, built up by barks, fades slowly (see CONFIG.wary)
     this.lost = false;      // [CLAUDE] taken off the field by a wolf
     this.carried = null;    // [CLAUDE] the wolf currently carrying this sheep
     this.penned = false;
@@ -118,7 +116,7 @@ export class Sheep {
 
   // [CLAUDE] Merge base sheep config with this sheep's personality overrides.
   get cfg() {
-    if (!this._cfg) this._cfg = { ...CONFIG.sheep, spookMul: 1, ...CONFIG.personalities[this.personality] };
+    if (!this._cfg) this._cfg = { ...CONFIG.sheep, spookMul: 1, waryMul: 1, ...CONFIG.personalities[this.personality] };
     return this._cfg;
   }
 
@@ -133,6 +131,7 @@ export class Sheep {
     this.vx += Math.cos(ang) * strength;
     this.vz += Math.sin(ang) * strength;
     this.spook = Math.max(this.spook, CONFIG.bark.spookTime * this.cfg.spookMul);
+    this.wary = Math.min(1, this.wary + CONFIG.wary.perBark * this.cfg.waryMul);
     this.grazing = false;
   }
 
@@ -152,6 +151,7 @@ export class Sheep {
 
     const C = this.cfg;
     const spooked = this.spook > 0;
+    const W = CONFIG.wary, wary = this.wary;
     let ax = 0, az = 0;
 
     // [CLAUDE] Boids: gather neighbor center, average heading, and separation.
@@ -174,11 +174,12 @@ export class Sheep {
     {
       const dx = this.x - dog.x, dz = this.z - dog.z;
       const d = Math.hypot(dx, dz) || 1e-3;
-      const R = C.fleeRadius * (spooked ? 1.25 : 1);
+      const R = C.fleeRadius * (spooked ? 1.25 : 1) * (1 + W.radiusBoost * wary);
       if (d < R) {
         const k = 1 - d / R;
-        ax += (dx / d) * k * k * C.wFlee;
-        az += (dz / d) * k * k * C.wFlee;
+        const wf = C.wFlee * (1 + W.fleeBoost * wary);
+        ax += (dx / d) * k * k * wf;
+        az += (dz / d) * k * k * wf;
         fear = Math.max(fear, k);
       }
     }
@@ -252,6 +253,7 @@ export class Sheep {
 
     // [CLAUDE] Speed cap scales with fear: calm sheep amble, scared sheep run.
     let cap = spooked ? C.spookedSpeed : C.grazeSpeed + (C.maxSpeed - C.grazeSpeed) * Math.min(1, fear * 1.4);
+    cap *= 1 + W.speedBoost * wary;
     // [CLAUDE] A stalking dog moves sheep at a calm walk instead of a run.
     if (dog.stalking && !spooked) cap = Math.max(C.grazeSpeed, cap * CONFIG.dog.stalkCalm);
     const sp = Math.hypot(this.vx, this.vz);
@@ -262,6 +264,7 @@ export class Sheep {
     collide(this, C.radius, world);
 
     this.spook = Math.max(0, this.spook - dt);
+    this.wary = Math.max(0, this.wary - W.decay * dt);
     this.penned = world.inPen(this.x, this.z);
 
     // [CLAUDE] Lead ewe's bell clanks with her steps (about every 0.7 m), and tinkles now and then while grazing.

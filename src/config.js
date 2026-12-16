@@ -43,14 +43,23 @@ export const CONFIG = {
   },
 
   bark: {
-    cost: 0.34,          // [CLAUDE] Fraction of the stamina bar per bark (3 barks from full).
-    regen: 0.11,         // [CLAUDE] Stamina regained per second.
-    cooldown: 0.45,      // [CLAUDE] Minimum seconds between barks.
+    cooldown: 0.35,      // [CLAUDE] Minimum seconds between barks (just stops click-spam; no meter).
     radius: 10,          // [CLAUDE] Sheep inside this radius get pushed and spooked.
     impulse: 8,          // [CLAUDE] Velocity kick away from the dog, scaled by closeness.
     scatterDeg: 40,      // [CLAUDE] Random spread added to each sheep's push, so barks scatter.
     spookTime: 1.6,      // [CLAUDE] Seconds sheep stay spooked (fast, ignore the flock).
     wolfRadius: 14,      // [CLAUDE] Wolves inside this radius flee.
+  },
+
+  // [CLAUDE] Wariness: the lasting cost of barking. Each bark a sheep hears adds `perBark` (0..1 total),
+  // [CLAUDE] which fades by `decay` per second. A wary sheep notices the dog from farther away, flees harder
+  // [CLAUDE] and runs faster, so a flock you've barked at a lot gets jumpy and harder to steer gently.
+  wary: {
+    perBark: 0.45,
+    decay: 0.06,         // [CLAUDE] 0.06/s = a fully wary sheep calms down in about 17 s
+    radiusBoost: 0.6,    // [CLAUDE] flee radius x (1 + 0.6 * wariness)
+    fleeBoost: 0.8,      // [CLAUDE] flee strength x (1 + 0.8 * wariness)
+    speedBoost: 0.3,     // [CLAUDE] run speed x (1 + 0.3 * wariness)
   },
 
   sheep: {
@@ -77,8 +86,8 @@ export const CONFIG = {
   // [CLAUDE] Per-personality overrides on top of the sheep defaults.
   personalities: {
     normal: {},
-    flighty: { fleeRadius: 10.5, maxSpeed: 6.2, spookedSpeed: 9.5, wFlee: 36, spookMul: 1.6 },
-    stubborn: { fleeRadius: 3.2, maxSpeed: 4.2, wFlee: 18, spookMul: 1.2, wCoh: 0.2 },
+    flighty: { fleeRadius: 10.5, maxSpeed: 6.2, spookedSpeed: 9.5, wFlee: 36, spookMul: 1.6, waryMul: 1.5 },
+    stubborn: { fleeRadius: 3.2, maxSpeed: 4.2, wFlee: 18, spookMul: 1.2, wCoh: 0.2, waryMul: 0.6 },
     lead: { fleeRadius: 7, wCoh: 0.25 },
   },
 

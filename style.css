@@ -47,22 +47,6 @@ html, body {
 #hud-level { color: var(--accent); margin-bottom: 4px; }
 .label { color: var(--ink-dim); display: inline-block; width: 64px; }
 
-#stamina {
-  position: absolute;
-  bottom: 18px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 220px;
-  height: 16px;
-  background: var(--panel);
-  border-radius: 8px;
-  overflow: hidden;
-}
-#stamina-fill { height: 100%; width: 100%; background: var(--accent); transition: width 0.05s linear; }
-#stamina.low #stamina-fill { background: #8c7a62; }
-#stamina span {
-  position: absolute; inset: 0; text-align: center; font-size: 11px; line-height: 16px; color: #2a2530;
-}
 
 #bubble {
   position: absolute;
