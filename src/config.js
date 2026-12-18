@@ -30,6 +30,8 @@ export const CONFIG = {
   music: {
     harpLowpass: 2200,   // [CLAUDE] Hz. Lower = darker, softer pen harp.
     harpVolume: 0.8,
+    // [CLAUDE] Wolf music sting (riff cutoff + duck). Tabled Dec 18 as too much; set true to bring it back.
+    wolfSting: false,
   },
 
   dog: {

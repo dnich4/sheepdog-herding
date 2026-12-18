@@ -309,7 +309,7 @@ function update(dt) {
   for (const w of wolves) {
     const wasAway = w.state === 'away';
     w.update(dt, ctx);
-    if (wasAway && w.state === 'stalk') { say('wolf!'); safeAudio(() => audio.wolfSting()); }
+    if (wasAway && w.state === 'stalk') { say('wolf!'); if (CONFIG.music.wolfSting) safeAudio(() => audio.wolfSting()); }
   }
 
   // [CLAUDE] Shepherd turns to watch the dog.
