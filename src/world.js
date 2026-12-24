@@ -76,6 +76,7 @@ export function buildWorld(level) {
     bounds,
     segments: [],   // fence colliders: { ax, az, bx, bz, perimeter }
     circles: [],    // round colliders: { x, z, r }
+    corners: [],    // fence corners sheep avoid: { x, z, sx, sz }, sx/sz (+1/-1) point into the open side
     props: [],
     path,
     pen: null,
@@ -119,6 +120,13 @@ export function buildWorld(level) {
   addFence(B.maxX, B.maxZ, B.minX, B.maxZ, true);
   addFence(B.minX, B.maxZ, B.minX, B.minZ, true);
 
+  const addCorners = (r) => {
+    for (const sx of [1, -1]) for (const sz of [1, -1]) {
+      world.corners.push({ x: sx > 0 ? r.minX : r.maxX, z: sz > 0 ? r.minZ : r.maxZ, sx, sz });
+    }
+  };
+  addCorners(B);
+
   // Keep-clear spots for obstacle scattering.
   const keepClear = [];
 
@@ -137,6 +145,15 @@ export function buildWorld(level) {
 
     // Invisible bar across the gate that only wolves collide with, so they can't walk into the pen.
     world.segments.push({ ax: P.x - g, az: maxZ, bx: P.x + g, bz: maxZ, wolfOnly: true, pen: true });
+
+    addCorners(world.pen);
+    // The pen's back corners nearly touch the field fence. That's a corner too, and a bar keeps sheep
+    // from squeezing into the gap behind the pen (one-way, in case a wolf drops one in there).
+    for (const side of [-1, 1]) {
+      const x = side < 0 ? minX : maxX;
+      world.corners.push({ x, z: B.minZ, sx: side, sz: 1 });
+      world.segments.push({ ax: x, az: B.minZ, bx: x, bz: minZ, sheepSide: side });
+    }
 
     for (const sx of [-1, 1]) {
       const gp = new Model('gate_post');

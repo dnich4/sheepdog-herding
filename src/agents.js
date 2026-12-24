@@ -12,6 +12,8 @@ const TAU = Math.PI * 2;
 export function collide(a, r, world, isWolf = false) {
   for (const s of world.segments) {
     if (isWolf ? s.perimeter || (s.pen && world.wolvesJumpPen) : s.wolfOnly) continue;
+    // One-way bar: stops sheep coming from its `side` (+1/-1 on x), lets everyone else through.
+    if (s.sheepSide && (!(a instanceof Sheep) || (a.x - s.ax) * s.sheepSide < 0)) continue;
     const ex = s.bx - s.ax, ez = s.bz - s.az;
     const len2 = ex * ex + ez * ez;
     let t = ((a.x - s.ax) * ex + (a.z - s.az) * ez) / len2;
@@ -127,6 +129,7 @@ export class Sheep {
     this.wanderTimer = rand() * 4;
     this.grazing = rand() < 0.5;
     this.baaTimer = 4 + rand() * 20;
+    this.cornerExit = null; // which way it's running out of a fence corner: { corner, alongX }
   }
 
   // Merge base sheep config with this sheep's personality overrides.
@@ -148,6 +151,38 @@ export class Sheep {
     this.spook = Math.max(this.spook, CONFIG.bark.spookTime * this.cfg.spookMul);
     this.wary = Math.min(1, this.wary + CONFIG.wary.perBark * this.cfg.waryMul);
     this.grazing = false;
+  }
+
+  // Sheep hate fence corners. A calm one drifts back out; a scared one picks a fence and bolts along it,
+  // past whatever is chasing it. fleeX/fleeZ is the push it already feels from the dog and wolves.
+  // Returns the extra acceleration, or null when it isn't near a corner.
+  _leaveCorner(world, C, fleeX, fleeZ, scared) {
+    const R = C.cornerDist;
+    for (const c of world.corners) {
+      // Distance from the corner along each fence.
+      const u = (this.x - c.x) * c.sx, v = (this.z - c.z) * c.sz;
+      if (u < 0 || v < 0 || u >= R || v >= R) continue;
+      const push = C.wCorner * (1 - Math.max(u, v) / R);
+      if (!scared) { this.cornerExit = null; return { x: c.sx * push, z: c.sz * push }; }
+
+      // Run along the fence that leads less toward the threat, and stick with it unless the threat
+      // clearly moves to block that way.
+      const fx = fleeX * c.sx, fz = fleeZ * c.sz;
+      let e = this.cornerExit;
+      if (e?.corner !== c) e = this.cornerExit = { corner: c, alongX: fx === fz ? u > v : fx > fz };
+      else if (Math.abs(fx - fz) > 6) e.alongX = fx > fz;
+      // Turn the push into the corner around, so the harder it's chased the faster it leaves.
+      return e.alongX
+        ? { x: c.sx * (push + Math.max(0, -fx) * 2), z: 0 }
+        : { x: 0, z: c.sz * (push + Math.max(0, -fz) * 2) };
+    }
+    this.cornerExit = null;
+    // Dropped in the narrow gap behind the pen: head for the nearer end.
+    const p = world.pen;
+    if (p && this.z < p.minZ && this.x > p.minX && this.x < p.maxX) {
+      return { x: Math.sign(this.x - (p.minX + p.maxX) / 2 || 1) * C.wCorner - fleeX, z: 0 };
+    }
+    return null;
   }
 
   update(dt, ctx) {
@@ -185,6 +220,7 @@ export class Sheep {
     }
 
     // Fear: only matters inside the flee radius, ramps up quadratically as the dog closes in.
+    const ax0 = ax, az0 = az;
     let fear = 0;
     {
       const dx = this.x - dog.x, dz = this.z - dog.z;
@@ -210,6 +246,7 @@ export class Sheep {
       }
     }
     if (fear > 0) this.grazing = false;
+    const fleeX = ax - ax0, fleeZ = az - az0;
 
     // Spooked sheep mostly ignore the flock (that is the scatter cost of barking).
     const cohMul = spooked ? 0.15 : fear > 0 ? 0.7 : 1;
@@ -263,6 +300,23 @@ export class Sheep {
     if (this.x < B.minX + m) ax += (B.minX + m - this.x) * 3;
     if (this.z > B.maxZ - m) az -= (this.z - (B.maxZ - m)) * 3;
     if (this.z < B.minZ + m) az += (B.minZ + m - this.z) * 3;
+
+    // A lighter push off every fence, pen included, that leaves room for the dog to get in behind.
+    for (const s of world.segments) {
+      if (s.wolfOnly || s.sheepSide) continue;
+      const ex = s.bx - s.ax, ez = s.bz - s.az;
+      const t = ((this.x - s.ax) * ex + (this.z - s.az) * ez) / (ex * ex + ez * ez);
+      if (t < 0 || t > 1) continue;
+      const dx = this.x - (s.ax + ex * t), dz = this.z - (s.az + ez * t);
+      const d = Math.hypot(dx, dz) || 1e-3;
+      if (d < C.fenceDist) {
+        const k = (1 - d / C.fenceDist) * C.wFence;
+        ax += (dx / d) * k; az += (dz / d) * k;
+      }
+    }
+
+    const out = this._leaveCorner(world, C, fleeX, fleeZ, fear > 0 || spooked);
+    if (out) { ax += out.x; az += out.z; }
 
     this.vx += ax * dt;
     this.vz += az * dt;

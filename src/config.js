@@ -92,6 +92,10 @@ export const CONFIG = {
     calmDrag: 2.6,
     fleeDrag: 0.9,
     edgeMargin: 3,
+    fenceDist: 2.5,      // Sheep lean away from any fence closer than this...
+    wFence: 16,          // ...this hard. Enough that the dog can slip in behind them.
+    cornerDist: 3.5,     // How close to a fence corner (field or pen) before a sheep wants out.
+    wCorner: 14,         // How badly it wants out.
   },
 
   // Per-personality overrides on top of the sheep defaults.
