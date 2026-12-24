@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-// [CLAUDE] Post-process: the scene renders into a small low-res target (N64-ish line count),
-// [CLAUDE] then a full-screen shader upscales it with nearest filtering and optional CRT effects:
-// [CLAUDE] screen curvature, scanlines, RGB aperture mask, chromatic fringe, vignette, slight flicker.
+// Post-process: the scene renders into a small low-res target (N64-ish line count),
+// then a full-screen shader upscales it with nearest filtering and optional CRT effects:
+// screen curvature, scanlines, RGB aperture mask, chromatic fringe, vignette, slight flicker.
 
 const vert = /* glsl */`
 varying vec2 vUv;
@@ -35,13 +35,13 @@ void main() {
   } else {
     col = texture2D(tScene, uv).rgb;
   }
-  // [CLAUDE] The render target holds linear color; convert to display gamma here.
+  // The render target holds linear color; convert to display gamma here.
   col = pow(max(col, 0.0), vec3(1.0 / 2.2));
   if (crt > 0.5) {
-    // [CLAUDE] One dark scanline gap per low-res row.
+    // One dark scanline gap per low-res row.
     float line = sin(uv.y * lowRes.y * 6.28318) * 0.5 + 0.5;
     col *= mix(0.78, 1.1, line);
-    // [CLAUDE] RGB stripe mask on real screen pixels.
+    // RGB stripe mask on real screen pixels.
     float m = mod(gl_FragCoord.x, 3.0);
     col *= vec3(m < 1.0 ? 1.12 : 0.9, (m >= 1.0 && m < 2.0) ? 1.12 : 0.9, m >= 2.0 ? 1.12 : 0.9);
     vec2 v = uv * (1.0 - uv.yx);

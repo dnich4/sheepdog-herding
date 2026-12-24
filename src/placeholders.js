@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
-// [CLAUDE] Primitive stand-in models, built to the same conventions as the art spec:
-// [CLAUDE] origin at the feet (ground contact), facing +Z, 1 unit = 1 meter.
-// [CLAUDE] Parts named "head" and "tail" get simple procedural motion when no animation clips exist.
+// Models built from primitives. Conventions:
+// origin at the feet (ground contact), facing +Z, 1 unit = 1 meter.
+// Parts named "head" and "tail" get simple procedural motion when no animation clips exist.
 
 const matCache = new Map();
 function mat(color, emissive) {
@@ -29,8 +29,8 @@ function group(...children) {
   return g;
 }
 
-// [CLAUDE] Legs are pivoted at the hip (top) and named leg_fl / leg_fr / leg_bl / leg_br,
-// [CLAUDE] the same convention the art spec asks for, so code can swing them.
+// Legs are pivoted at the hip (top) and named leg_fl / leg_fr / leg_bl / leg_br,
+// so code can swing them.
 function legs(g, color, xs, zs, h, r = 0.06) {
   for (const x of xs) for (const z of zs) {
     const pivot = new THREE.Group();
@@ -46,7 +46,7 @@ function dog() {
   const black = '#14121a', white = '#ffffff';
   legs(g, white, [-0.14, 0.14], [-0.3, 0.3], 0.32);
   g.add(mesh(new THREE.BoxGeometry(0.38, 0.3, 0.85), black, 0, 0.45, 0));
-  g.add(mesh(new THREE.BoxGeometry(0.3, 0.22, 0.3), white, 0, 0.38, 0.32)); // [CLAUDE] chest
+  g.add(mesh(new THREE.BoxGeometry(0.3, 0.22, 0.3), white, 0, 0.38, 0.32)); // chest
   const head = new THREE.Group();
   head.name = 'head';
   head.position.set(0, 0.62, 0.45);
@@ -101,7 +101,7 @@ function shepherd() {
   head.add(mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.04, 8), '#4a3b2d', 0, 0.12, 0));
   head.add(mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.18, 8), '#4a3b2d', 0, 0.22, 0));
   g.add(head);
-  // [CLAUDE] crook in the right hand (character's right is -X when facing +Z)
+  // crook in the right hand (character's right is -X when facing +Z)
   g.add(mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.8, 5), '#8a6a43', -0.42, 0.9, 0.1));
   const hook = mesh(new THREE.TorusGeometry(0.12, 0.03, 4, 8, Math.PI), '#8a6a43', -0.3, 1.8, 0.1);
   g.add(hook);
@@ -133,7 +133,7 @@ function wolf() {
   return g;
 }
 
-// [CLAUDE] Fence section spans x = -1..1 (2 m) with its post at the -X end.
+// Fence section spans x = -1..1 (2 m) with its post at the -X end.
 function fenceSection() {
   const wood = '#c0703a';
   const g = group(

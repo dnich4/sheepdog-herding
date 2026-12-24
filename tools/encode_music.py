@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-# [CLAUDE] Encode the music WAV masters to small mono MP3s for the game, keeping sample-exact timing.
-# [CLAUDE] Usage: python3 tools/encode_music.py <folder with the WAV masters> [bitrate, default 48k]
-# [CLAUDE] Writes assets/music/*.mp3 and assets/music/timing.json. Needs ffmpeg with libmp3lame.
+# Encode the music WAV masters to small mono MP3s for the game, keeping sample-exact timing.
+# Usage: python3 tools/encode_music.py <folder with the WAV masters> [bitrate, default 48k]
+# Writes assets/music/*.mp3 and assets/music/timing.json. Needs ffmpeg with libmp3lame.
 #
-# [CLAUDE] Why the extra steps: MP3 adds silent padding at the start (1105 samples at 22.05 kHz) and end.
-# [CLAUDE] Browsers that read the LAME gapless header trim it; any that don't would play everything late
-# [CLAUDE] and click at the loop seam. So:
-# [CLAUDE]  1. timing.json stores each file's true length. The game compares it with the decoded length
-# [CLAUDE]     and skips `delay` seconds when the padding wasn't trimmed.
-# [CLAUDE]  2. Loops get their first `tail` seconds appended, so the game can loop on an exact
-# [CLAUDE]     one-period window that starts a little way in and never touches the padding.
+# Why the extra steps: MP3 adds silent padding at the start (1105 samples at 22.05 kHz) and end.
+# Browsers that read the LAME gapless header trim it; any that don't would play everything late
+# and click at the loop seam. So:
+#  1. timing.json stores each file's true length. The game compares it with the decoded length
+#     and skips `delay` seconds when the padding wasn't trimmed.
+#  2. Loops get their first `tail` seconds appended, so the game can loop on an exact
+#     one-period window that starts a little way in and never touches the padding.
 import json, os, subprocess, sys, tempfile, wave
 
 src = sys.argv[1]
 bitrate = sys.argv[2] if len(sys.argv) > 2 else '48k'
 out = os.path.join(os.path.dirname(__file__), '..', 'assets', 'music')
 TAIL = 0.5
-DELAY_SAMPLES = 1105  # [CLAUDE] LAME encoder delay 576 + decoder delay 529, measured by cross-correlation
+DELAY_SAMPLES = 1105  # LAME encoder delay 576 + decoder delay 529, measured by cross-correlation
 
-# [CLAUDE] Merge into the existing timing.json so encoding one folder doesn't drop the other files.
+# Merge into the existing timing.json so encoding one folder doesn't drop the other files.
 tpath = os.path.join(out, 'timing.json')
 timing = json.load(open(tpath)) if os.path.exists(tpath) else {'files': {}}
 timing.update({'delay': DELAY_SAMPLES / 22050, 'tail': TAIL})

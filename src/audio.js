@@ -1,7 +1,7 @@
-// [CLAUDE] Music: pre-rendered N64-style loops (assets/music/*.mp3) played with WebAudio, plus musical events
-// [CLAUDE] locked to the loop's bar/beat clock: occasional riffs on downbeats, a wolf sting on the next beat,
-// [CLAUDE] and a climbing harp note for each sheep penned (strummed when several go in at once). Spec: assets/music/README.md.
-// [CLAUDE] Sound effects (bark, baa, whistle, howl, chimes) are still synthesized live.
+// Music: pre-rendered N64-style loops (assets/music/*.mp3) played with WebAudio, plus musical events
+// locked to the loop's bar/beat clock: occasional riffs on downbeats, a wolf sting on the next beat,
+// and a climbing harp note for each sheep penned (strummed when several go in at once). Spec: assets/music/README.md.
+// Sound effects (bark, baa, whistle, howl, chimes) are still synthesized live.
 
 import { CONFIG } from './config.js';
 
@@ -9,14 +9,14 @@ const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
 
 const MUSIC_DIR = 'assets/music/';
 
-// [CLAUDE] Timing per mood (from assets/music/manifest.json). 16-bar loops, chord = bar % 4.
+// Timing per mood (from assets/music/manifest.json). 16-bar loops, chord = bar % 4.
 const MOODS = {
   day: { bpm: 72, bars: 16 },
   night: { bpm: 62, bars: 16 },
 };
 for (const m of Object.values(MOODS)) { m.beat = 60 / m.bpm; m.bar = m.beat * 4; }
 
-// [CLAUDE] Chord tones (pitch classes 1,3,5,7,9) per chord index, used to pick each pen bell note.
+// Chord tones (pitch classes 1,3,5,7,9) per chord index, used to pick each pen bell note.
 const CHORD_PCS = {
   day: [[5, 9, 0, 4, 7], [4, 7, 11, 2], [2, 5, 9, 0, 4], [0, 4, 7, 11, 2]],
   night: [[9, 0, 4, 7, 11], [5, 9, 0, 4, 7], [2, 5, 9, 0, 4], [4, 9, 11, 2]],
@@ -25,7 +25,7 @@ const CHORD_PCS = {
 const MUSIC_LEVEL = 0.7;
 const RIFF_CHANCE = 0.25;
 const DUCK_LEVEL = 0.55;
-const ROLL_GAP = 0.07;  // [CLAUDE] seconds between notes when several sheep are penned together
+const ROLL_GAP = 0.07;  // seconds between notes when several sheep are penned together
 
 function musicFiles() {
   const files = [];
@@ -45,17 +45,17 @@ export class AudioEngine {
     this.musicOn = true;
     this.mood = 'day';
     this.buffers = {};
-    this.offsets = {};      // [CLAUDE] seconds of MP3 padding to skip per file (0 when the browser trimmed it)
+    this.offsets = {};      // seconds of MP3 padding to skip per file (0 when the browser trimmed it)
     this.penPrev = 62;
-    // [CLAUDE] Start downloading right away; decoding waits for the AudioContext (first click).
-    // [CLAUDE] The two loops are fetched first so music can start as soon as possible.
+    // Start downloading right away; decoding waits for the AudioContext (first click).
+    // The two loops are fetched first so music can start as soon as possible.
     const files = musicFiles().sort((a, b) => (b.startsWith('loop') ? 1 : 0) - (a.startsWith('loop') ? 1 : 0));
     this.timing = fetch(MUSIC_DIR + 'timing.json').then((r) => r.json()).catch(() => null);
     this.fetches = Object.fromEntries(files.map((f) => [f, fetch(MUSIC_DIR + f + '.mp3')
       .then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)]));
   }
 
-  // [CLAUDE] Must be called from a user gesture (browsers block audio until a click).
+  // Must be called from a user gesture (browsers block audio until a click).
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -64,12 +64,12 @@ export class AudioEngine {
     this.master.gain.value = 0.8;
     this.master.connect(ctx.destination);
 
-    // [CLAUDE] music (on/off) -> duck (wolf sting dips it) -> master. Loops and riffs both go through it.
+    // music (on/off) -> duck (wolf sting dips it) -> master. Loops and riffs both go through it.
     this.music = ctx.createGain();
     this.music.gain.value = this.musicOn ? MUSIC_LEVEL : 0;
     this.duck = ctx.createGain();
     this.music.connect(this.duck).connect(this.master);
-    // [CLAUDE] Stings and pen bells sit on top of the duck so they stay full volume, but still mute with [m].
+    // Stings and pen bells sit on top of the duck so they stay full volume, but still mute with [m].
     this.musicTop = ctx.createGain();
     this.musicTop.gain.value = this.musicOn ? MUSIC_LEVEL : 0;
     this.musicTop.connect(this.master);
@@ -79,7 +79,7 @@ export class AudioEngine {
     this.sfx.connect(this.master);
 
     this.noise = this._noiseBuffer(2);
-    this.loop = null;        // [CLAUDE] { src, gain, mood, start }
+    this.loop = null;        // { src, gain, mood, start }
     this.lastRiffBar = -99;
     this.nextBarIndex = 0;
     this.riffs = [];
@@ -96,7 +96,7 @@ export class AudioEngine {
       const data = await p;
       if (!data) { console.warn('[audio] missing', name); continue; }
       try { this.buffers[name] = await this.ctx.decodeAudioData(data); } catch { console.warn('[audio] bad', name); continue; }
-      // [CLAUDE] Decoded longer than the true length = the browser kept the MP3 start padding, so skip it.
+      // Decoded longer than the true length = the browser kept the MP3 start padding, so skip it.
       const expected = timing?.files?.[name];
       const extra = expected ? this.buffers[name].duration - expected : 0;
       this.offsets[name] = extra > 0.02 ? timing.delay : 0;
@@ -104,9 +104,9 @@ export class AudioEngine {
     }
   }
 
-  // [CLAUDE] Start a mood's loop at time t, fading in over `fade` seconds. The bar clock restarts at t.
-  // [CLAUDE] The file holds one 16-bar period plus a short repeat of its start, so it loops on an exact
-  // [CLAUDE] one-period window beginning 0.25 s in, clear of any MP3 padding at either end.
+  // Start a mood's loop at time t, fading in over `fade` seconds. The bar clock restarts at t.
+  // The file holds one 16-bar period plus a short repeat of its start, so it loops on an exact
+  // one-period window beginning 0.25 s in, clear of any MP3 padding at either end.
   _startLoop(mood, t, fade) {
     const name = `loop-${mood}`;
     const buf = this.buffers[name];
@@ -129,8 +129,8 @@ export class AudioEngine {
     return true;
   }
 
-  // [CLAUDE] Switch mood: crossfade over about a bar, starting on the current loop's next bar line.
-  // [CLAUDE] If the new loop hasn't finished loading, the scheduler retries until it has.
+  // Switch mood: crossfade over about a bar, starting on the current loop's next bar line.
+  // If the new loop hasn't finished loading, the scheduler retries until it has.
   setMood(mood) {
     this.mood = mood;
     this._maybeSwitch();
@@ -161,7 +161,7 @@ export class AudioEngine {
     return this.musicOn;
   }
 
-  // [CLAUDE] ---- bar/beat clock ----
+  // ---- bar/beat clock ----
 
   _m() { return MOODS[this.loop ? this.loop.mood : this.mood]; }
 
@@ -173,7 +173,7 @@ export class AudioEngine {
     return this.loop.start + n * m.bar;
   }
 
-  // [CLAUDE] Next grid time (step = beat or eighth) and the chord index playing at that moment.
+  // Next grid time (step = beat or eighth) and the chord index playing at that moment.
   _nextGrid(step) {
     const now = this.ctx.currentTime;
     const m = this._m();
@@ -183,7 +183,7 @@ export class AudioEngine {
     return { t, chord: bar % 4 };
   }
 
-  // [CLAUDE] Look ahead a little and place riffs exactly on upcoming downbeats.
+  // Look ahead a little and place riffs exactly on upcoming downbeats.
   _schedule() {
     if (this.ctx.state !== 'running') return;
     this._maybeSwitch();
@@ -196,12 +196,12 @@ export class AudioEngine {
       const i = this.nextBarIndex++;
       const t = L.start + i * m.bar;
       if (t < this.ctx.currentTime) continue;
-      // [CLAUDE] ~25% of bar lines, never two bars in a row.
+      // ~25% of bar lines, never two bars in a row.
       if (i - this.lastRiffBar > 1 && Math.random() < RIFF_CHANCE) {
         const chord = (i % m.bars) % 4;
         const name = `riff-${L.mood}-${chord}-${Math.floor(Math.random() * 4)}`;
         if (this.buffers[name] && t >= this.riffBlockUntil) {
-          // [CLAUDE] Each riff gets its own gain so a wolf sting can cut it off.
+          // Each riff gets its own gain so a wolf sting can cut it off.
           const g = this.ctx.createGain();
           g.connect(this.music);
           const src = this._play(name, t, g);
@@ -221,9 +221,9 @@ export class AudioEngine {
     return src;
   }
 
-  // [CLAUDE] ---- musical game events ----
+  // ---- musical game events ----
 
-  // [CLAUDE] Wolf appears: sting on the next beat in the current chord, with the music ducked under it.
+  // Wolf appears: sting on the next beat in the current chord, with the music ducked under it.
   wolfSting() {
     if (!this.ctx || !this.loop) return;
     const m = MOODS[this.loop.mood];
@@ -231,7 +231,7 @@ export class AudioEngine {
     const name = `wolf-${this.loop.mood}-${chord}`;
     if (!this.buffers[name]) return;
     this._play(name, t, this.musicTop);
-    // [CLAUDE] Cut any riff that would ring under the sting, and hold new riffs until the sting is over.
+    // Cut any riff that would ring under the sting, and hold new riffs until the sting is over.
     for (const r of this.riffs) {
       if (r.end <= t) continue;
       r.g.gain.setTargetAtTime(0, t, 0.03);
@@ -244,11 +244,11 @@ export class AudioEngine {
     g.setTargetAtTime(1, t + m.beat / 2, 1.2);
   }
 
-  // [CLAUDE] Call at level start so each level's pen bells start low again.
+  // Call at level start so each level's pen bells start low again.
   resetPenMelody() { this.penPrev = 62; }
 
-  // [CLAUDE] Sheep penned: next chord tone above the previous note, quantized to the next eighth note.
-  // [CLAUDE] Several sheep in at once roll upward like a strummed harp chord, ROLL_GAP apart.
+  // Sheep penned: next chord tone above the previous note, quantized to the next eighth note.
+  // Several sheep in at once roll upward like a strummed harp chord, ROLL_GAP apart.
   penNote() {
     if (!this.ctx || !this.loop) return;
     const mood = this.loop.mood;
@@ -264,7 +264,7 @@ export class AudioEngine {
     if (this.lastPenTime > this.ctx.currentTime - 0.05) when = Math.max(t, this.lastPenTime + ROLL_GAP);
     this.lastPenTime = when;
     if (!this.buffers[name]) return;
-    // [CLAUDE] Per-note lowpass + volume, read live from CONFIG.music so the [t] sliders apply instantly.
+    // Per-note lowpass + volume, read live from CONFIG.music so the [t] sliders apply instantly.
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
     lp.frequency.value = CONFIG.music?.harpLowpass ?? 2200;
@@ -283,7 +283,7 @@ export class AudioEngine {
     return buf;
   }
 
-  // [CLAUDE] Two quick "ruff" pulses: filtered noise plus a falling square tone.
+  // Two quick "ruff" pulses: filtered noise plus a falling square tone.
   bark() {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -317,7 +317,7 @@ export class AudioEngine {
     }
   }
 
-  // [CLAUDE] Bleat: sawtooth with vibrato through a vowel-ish bandpass.
+  // Bleat: sawtooth with vibrato through a vowel-ish bandpass.
   baa(kind = 'normal') {
     if (!this.ctx) return;
     const ctx = this.ctx;
@@ -346,7 +346,7 @@ export class AudioEngine {
     o.stop(t + dur + 0.3); vib.stop(t + dur + 0.3);
   }
 
-  // [CLAUDE] Shepherd's two-note whistle.
+  // Shepherd's two-note whistle.
   whistle() {
     if (!this.ctx) return;
     const ctx = this.ctx;
