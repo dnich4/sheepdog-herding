@@ -301,7 +301,7 @@ export class Sheep {
 // [CLAUDE] Wolf states: away (off field, waiting) -> stalk -> chase -> carry (has a sheep) / flee (driven off) -> away.
 export class Wolf {
   // [CLAUDE] spawnOffset: how far outside the fence it appears (manual test spawns use 1 m so you see it at once).
-  // [CLAUDE] opts.silent: no howl on arrival (night watch). opts.once: doesn't come back after leaving.
+  // [CLAUDE] opts.silent: no howl on arrival. opts.once: doesn't come back after leaving.
   // [CLAUDE] opts.respawn: seconds before it returns (default CONFIG.wolf.respawn).
   constructor(delay, rand = Math.random, spawnOffset = 5, opts = {}) {
     this.spawnOffset = spawnOffset;

@@ -333,11 +333,11 @@ function updateCamera(dt) {
   if ((!C.dynamic && !trail) || !G.dog) {
     cx = camLook.x; cz = camLook.z; dist = camState.fixedDist;
   } else {
-    // [CLAUDE] Bounding box of the dog, every sheep not yet penned, and any wolf on the field.
+    // [CLAUDE] Bounding box of the dog and every loose sheep. Wolves (and sheep they carry) are left out on
+    // [CLAUDE] purpose: the howl warns you, but you have to go find them.
     let minX = G.dog.x, maxX = G.dog.x, minZ = G.dog.z, maxZ = G.dog.z;
     const add = (x, z) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); };
-    for (const s of G.flock) if (!s.lost && (!s.penned || s.carried)) add(s.x, s.z);
-    for (const w of G.wolves) if (w.active) add(w.x, w.z);
+    for (const s of G.flock) if (!s.lost && !s.penned && !s.carried) add(s.x, s.z);
     if (C.includePen && G.world.pen) add(CONFIG.pen.x, CONFIG.pen.z + CONFIG.pen.halfD);
     for (const p of G.modeRules?.camPoints?.(G) || []) add(p.x, p.z);
     const pad = C.padding;
@@ -406,7 +406,8 @@ function update(dt) {
   for (const w of wolves) {
     const was = w.state;
     w.update(dt, ctx);
-    if (was === 'away' && w.state === 'stalk' && !w.opts.silent) { say('wolf!'); if (CONFIG.music.wolfSting) safeAudio(() => audio.wolfSting()); }
+    // [CLAUDE] No spoken warning: the howl at spawn is the only cue, so the player has to look.
+    if (was === 'away' && w.state === 'stalk' && !w.opts.silent && CONFIG.music.wolfSting) safeAudio(() => audio.wolfSting());
     if (was !== 'carry' && w.state === 'carry') G.grabs++;
   }
 

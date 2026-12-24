@@ -132,7 +132,7 @@ const follow = {
     G.walk.x = p0.x; G.walk.z = p0.z;
     api.spawnFlock({ minX: p0.x - 6, maxX: p0.x + 6, minZ: p0.z + 2, maxZ: p0.z + 7 });
     api.placeDog(p0.x, p0.z + 10);
-    for (const t of G.level.wolvesAt) api.spawnWolf(t, { silent: true, once: true });
+    for (const t of G.level.wolvesAt) api.spawnWolf(t, { once: true });
     for (const s of G.flock) s.strayT = 0;
     G.shepherdWalking = true;
     G.sheepFollow = { near: 4, follow: G.level.follow, x: p0.x, z: p0.z };
@@ -162,7 +162,6 @@ const follow = {
     const k = smooth(Math.min(1, G.elapsed / (L.walkTime * L.nightAt)));
     G.world.setDaylight(k);
     if (!W.night && k > 0.6) { W.night = true; api.audio.setMood('night'); }
-    if (!W.howled && G.elapsed >= L.howlAt) { W.howled = true; api.audio.howl(); api.say('...hear that? keep them close.', 3); }
 
     // [CLAUDE] Sheep that drift too far from the shepherd for too long are left behind.
     let withHim = 0;
@@ -211,6 +210,7 @@ const pen = {
     api.spawnFlock({ minX: -halfW + 4, maxX: halfW - 4, minZ: 1, maxZ: halfD - 4 }, 3);
     G.firstIn = null;
     G.lastIn = null;
+    for (const t of G.level.wolvesAt || []) api.spawnWolf(t);
   },
   update(G, api, dt) {
     const n = penned(G), live = alive(G);
@@ -237,13 +237,13 @@ const watch = {
     const P = CONFIG.pen;
     api.placeDog(P.x + 1, P.z + P.halfD + 3);
     api.spawnFlock(penInterior());
-    for (const t of G.level.wolvesAt) api.spawnWolf(t, { silent: true, once: true });
+    for (const t of G.level.wolvesAt) api.spawnWolf(t, { once: true });
   },
   update(G, api) {
     const L = G.level;
-    // [CLAUDE] Dawn creeps in over the last 20 seconds.
+    // [CLAUDE] Dawn creeps in over the last 10 seconds.
     const left = L.time - G.elapsed;
-    G.world.setDaylight(left > 20 ? 1 : 0.55 + 0.45 * smooth(left / 20));
+    G.world.setDaylight(left > 10 ? 1 : 0.55 + 0.45 * smooth(left / 10));
     if (G.lostCount > L.maxLost) { api.fail('the wolves took too many'); return; }
     if (left <= 0) {
       api.win();

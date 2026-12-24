@@ -42,7 +42,6 @@ export const LEVELS = [
     obstacles: { bushes: 10, rocks: 6 },
     walkTime: 90,        // [CLAUDE] seconds for the shepherd to walk the whole trail
     nightAt: 0.8,        // [CLAUDE] fraction of the walk by which it's fully night
-    howlAt: 48,          // [CLAUDE] seconds in: the howl that warns of wolves
     wolvesAt: [56, 68],  // [CLAUDE] when each wolf arrives
     groupRadius: 13,     // [CLAUDE] sheep within this of the shepherd count as "with him"
     strayRadius: 26,     // [CLAUDE] farther than this...
@@ -54,12 +53,14 @@ export const LEVELS = [
   },
   {
     id: 'home',
-    name: '3 · evening: bring them home',
-    blurb: 'dusk. get every sheep back into the pen.',
+    name: '3 · nightfall: bring them home',
+    blurb: 'night is here. get every sheep back into the pen before the wolf does.',
     kind: 'pen',
     map: 'farm',
-    daylight: 0.45,
+    daylight: 1,
     sheep: { normal: 6, flighty: 2, stubborn: 2 },
+    // [CLAUDE] One wolf arrives (with a howl) this many seconds in and comes back if driven off.
+    wolvesAt: [25],
     obstacles: { bushes: 6, rocks: 4 },
     time: 150,
     parTime: 85,
@@ -76,11 +77,11 @@ export const LEVELS = [
     wolvesJumpPen: true,
     sheep: { normal: 7, flighty: 1 },
     obstacles: { bushes: 5, rocks: 3 },
-    time: 120,           // [CLAUDE] seconds until dawn
-    // [CLAUDE] Wolf arrival times. Each wolf comes once; driven off, it stays gone.
-    wolvesAt: [10, 30, 48, 62, 80, 92],
+    time: 45,            // [CLAUDE] seconds until dawn
+    // [CLAUDE] Wolf arrival times, each announced by a howl. Each wolf comes once; driven off, it stays gone.
+    wolvesAt: [4, 9, 14, 18, 22, 26, 30, 34, 38],
     maxLost: 3,          // [CLAUDE] losing more than this many fails the night
-    parBarks: 10,
+    parBarks: 12,
     seed: 41,
   },
 ];

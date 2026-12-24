@@ -36,9 +36,9 @@ Move slowly near sheep and the dog drops into a stalk, which moves the flock at 
 
 - **tutorial**: shows each control with an icon and waits until you do it: visit three rings, bark at a sheep, pen three sheep.
 - **1 · morning: out to pasture**: get the flock out of the pen and into the glowing pasture.
-- **2 · the long walk**: the shepherd walks a 90 second trail and won't wait. Keep the flock with him while day turns to night. A howl warns that wolves are coming near the end. A sheep left too far behind for too long is lost.
-- **3 · evening: bring them home**: pen a mixed flock at dusk.
-- **4 · night watch**: the flock starts penned. Wolves slip in quietly and can hop the fence. Keep them off until dawn and lose no more than 3.
+- **2 · the long walk**: the shepherd walks a 90 second trail and won't wait. Keep the flock with him while day turns to night. Wolves show up near the end, each with a howl. A sheep left too far behind for too long is lost.
+- **3 · nightfall: bring them home**: pen a mixed flock at night. A wolf turns up partway through.
+- **4 · night watch**: 45 seconds until dawn. The flock starts penned and wolves keep coming, each one announced by a howl. They can hop the fence. Lose no more than 3.
 
 Finishing a level unlocks the next one for good (saved in localStorage under `sheepdog-herding.*`). Each level has three stars.
 
