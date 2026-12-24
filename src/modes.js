@@ -262,22 +262,37 @@ const watch = {
     api.spawnFlock(penInterior());
     for (const t of G.level.wolvesAt) api.spawnWolf(t, { once: true });
     G.exit = { said: false, walking: false, gone: false };
+    G.overtime = false;
   },
   update(G, api, dt) {
     const L = G.level;
     shepherdLeaves(G, api, dt);
     // [CLAUDE] Dawn creeps in over the last 10 seconds.
     const left = L.time - G.elapsed;
-    G.world.setDaylight(left > 10 ? 1 : 0.55 + 0.45 * smooth(left / 10));
+    G.world.setDaylight(left > 10 ? 1 : 0.55 + 0.45 * smooth(Math.max(0, left) / 10));
     if (G.lostCount > L.maxLost) { api.fail('the wolves took too many'); return; }
     if (left <= 0) {
-      // [CLAUDE] A wolf still carrying a sheep at dawn gets away with it.
-      for (const s of G.flock) if (s.carried && !s.lost) api.loseSheep(s);
-      if (G.lostCount > L.maxLost) api.fail('the wolves took too many');
-      else api.win();
+      // [CLAUDE] Overtime: if a wolf has a sheep in its mouth at dawn, play on until no wolf is carrying one
+      // [CLAUDE] (rescued or carried off). Wolves already on the field can still grab; no new wolves come.
+      const carrying = G.flock.some((s) => s.carried && !s.lost);
+      if (carrying) {
+        if (!G.overtime) {
+          G.overtime = true;
+          api.chime();
+          for (const w of G.wolves) if (!w.active) w.timer = Infinity;
+        }
+        return;
+      }
+      api.win();
     }
   },
-  hud(G) { return { goal: ['in pen', `${penned(G)}/${alive(G).length}`], time: ['dawn in', G.level.time - G.elapsed] }; },
+  hud(G) {
+    const left = G.level.time - G.elapsed;
+    return {
+      goal: ['in pen', `${penned(G)}/${alive(G).length}`],
+      time: G.overtime ? ['overtime', -left] : ['dawn in', left],
+    };
+  },
   stars(G) {
     return [
       { ok: G.lostCount === 0, label: 'no sheep lost' },
