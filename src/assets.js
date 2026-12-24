@@ -1,16 +1,21 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
-import { MODELS, GAITS } from './config.js';
+import { MODELS, GAITS, CONFIG } from './config.js';
 import { PLACEHOLDERS } from './placeholders.js';
 
 // [CLAUDE] Loaded glTF data per model key. null = file missing, use placeholder.
 const loaded = {};
 
 // [CLAUDE] Try every .glb in the manifest. Missing files are fine: they fall back to placeholders.
+// [CLAUDE] With CONFIG.loadModels off (the shipped game uses the placeholders), nothing is fetched.
 export async function loadAssets() {
   const loader = new GLTFLoader();
   const keys = Object.keys(MODELS);
+  if (!CONFIG.loadModels && !new URLSearchParams(location.search).has('models')) {
+    for (const k of keys) loaded[k] = null;
+    return [];
+  }
   await Promise.all(keys.map(async (key) => {
     try {
       const gltf = await loader.loadAsync(MODELS[key].url);

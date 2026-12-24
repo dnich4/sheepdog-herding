@@ -7,10 +7,11 @@ import { Model } from './assets.js';
 const TAU = Math.PI * 2;
 
 // [CLAUDE] Push a circle out of fence segments and round obstacles, and cancel velocity into the wall.
-// [CLAUDE] isWolf: wolves slip through the perimeter fence, but a wolf-only bar across the gate keeps them out of the pen.
+// [CLAUDE] isWolf: wolves slip through the perimeter fence, but a wolf-only bar across the gate keeps them out of the pen
+// [CLAUDE] (unless the level lets wolves hop the pen fence, as in the night watch).
 export function collide(a, r, world, isWolf = false) {
   for (const s of world.segments) {
-    if (isWolf ? s.perimeter : s.wolfOnly) continue;
+    if (isWolf ? s.perimeter || (s.pen && world.wolvesJumpPen) : s.wolfOnly) continue;
     const ex = s.bx - s.ax, ez = s.bz - s.az;
     const len2 = ex * ex + ez * ez;
     let t = ((a.x - s.ax) * ex + (a.z - s.az) * ez) / len2;
@@ -150,7 +151,7 @@ export class Sheep {
   }
 
   update(dt, ctx) {
-    const { flock, dog, wolves, world, audio } = ctx;
+    const { flock, dog, wolves, world, audio, shepherd } = ctx;
     if (this.lost) return;
     if (this.carried) {
       const w = this.carried;
@@ -236,25 +237,36 @@ export class Sheep {
       }
     }
 
+    // [CLAUDE] Walking with the shepherd: sheep drift after him when they fall behind, and give him room up close.
+    if (shepherd) {
+      const dx = shepherd.x - this.x, dz = shepherd.z - this.z;
+      const d = Math.hypot(dx, dz) || 1e-3;
+      if (d > shepherd.near && !spooked) {
+        const k = shepherd.follow * Math.min(1, (d - shepherd.near) / 8) * (fear > 0 ? 0.4 : 1);
+        ax += (dx / d) * k; az += (dz / d) * k;
+      }
+      if (d < 1.8) { ax -= (dx / d) * (1.8 - d) * 12; az -= (dz / d) * (1.8 - d) * 12; }
+    }
+
     // [CLAUDE] Inside the pen: settle down and drift toward the middle so they stay in.
     const inPen = world.inPen(this.x, this.z, 0.2);
-    if (inPen && !spooked) {
+    if (inPen && !spooked && world.penAttract) {
       const p = world.pen;
       ax += ((p.minX + p.maxX) / 2 - this.x) * 0.25;
       az += ((p.minZ + p.maxZ) / 2 - this.z) * 0.35;
     }
 
     // [CLAUDE] Soft push away from the field edge so sheep do not pile into the perimeter fence.
-    const { halfW, halfD } = CONFIG.field;
+    const B = world.bounds;
     const m = C.edgeMargin;
-    if (this.x > halfW - m) ax -= (this.x - (halfW - m)) * 3;
-    if (this.x < -halfW + m) ax += (-halfW + m - this.x) * 3;
-    if (this.z > halfD - m) az -= (this.z - (halfD - m)) * 3;
-    if (this.z < -halfD + m) az += (-halfD + m - this.z) * 3;
+    if (this.x > B.maxX - m) ax -= (this.x - (B.maxX - m)) * 3;
+    if (this.x < B.minX + m) ax += (B.minX + m - this.x) * 3;
+    if (this.z > B.maxZ - m) az -= (this.z - (B.maxZ - m)) * 3;
+    if (this.z < B.minZ + m) az += (B.minZ + m - this.z) * 3;
 
     this.vx += ax * dt;
     this.vz += az * dt;
-    const drag = spooked ? 0.6 : fear > 0 ? C.fleeDrag : C.calmDrag * (inPen ? 1.6 : 1);
+    const drag = spooked ? 0.6 : fear > 0 ? C.fleeDrag : C.calmDrag * (inPen && world.penAttract ? 1.6 : 1);
     const damp = Math.exp(-drag * dt);
     this.vx *= damp; this.vz *= damp;
 
@@ -289,8 +301,11 @@ export class Sheep {
 // [CLAUDE] Wolf states: away (off field, waiting) -> stalk -> chase -> carry (has a sheep) / flee (driven off) -> away.
 export class Wolf {
   // [CLAUDE] spawnOffset: how far outside the fence it appears (manual test spawns use 1 m so you see it at once).
-  constructor(delay, rand = Math.random, spawnOffset = 5) {
+  // [CLAUDE] opts.silent: no howl on arrival (night watch). opts.once: doesn't come back after leaving.
+  // [CLAUDE] opts.respawn: seconds before it returns (default CONFIG.wolf.respawn).
+  constructor(delay, rand = Math.random, spawnOffset = 5, opts = {}) {
     this.spawnOffset = spawnOffset;
+    this.opts = opts;
     this.model = new Model('wolf');
     this.model.root.visible = false;
     this.x = 0; this.z = 0; this.vx = 0; this.vz = 0; this.yaw = 0;
@@ -299,6 +314,11 @@ export class Wolf {
     this.prey = null;
     this.rand = rand;
     this.active = false;
+  }
+
+  // [CLAUDE] Penned sheep are safe, except on levels where wolves hop the pen fence.
+  _isPrey(s, world) {
+    return !s.lost && !s.carried && (!s.penned || world.wolvesJumpPen);
   }
 
   scare(sheepList) {
@@ -315,20 +335,25 @@ export class Wolf {
     return true;
   }
 
-  _edgeTarget() {
-    const { halfW, halfD } = CONFIG.field;
+  _edgeTarget(world) {
+    const B = world.bounds;
     const opts = [
-      { x: -halfW - 6, z: this.z, d: this.x + halfW },
-      { x: halfW + 6, z: this.z, d: halfW - this.x },
-      { x: this.x, z: -halfD - 6, d: this.z + halfD },
+      { x: B.minX - 6, z: this.z, d: this.x - B.minX },
+      { x: B.maxX + 6, z: this.z, d: B.maxX - this.x },
     ];
+    if (world.hasBackEdge) opts.push({ x: this.x, z: B.minZ - 6, d: this.z - B.minZ });
     opts.sort((a, b) => a.d - b.d);
     return opts[0];
   }
 
-  _outside() {
-    const { halfW, halfD } = CONFIG.field;
-    return Math.abs(this.x) > halfW + 4 || this.z < -halfD - 4 || this.z > halfD + 4;
+  _outside(world) {
+    const B = world.bounds;
+    return this.x < B.minX - 4 || this.x > B.maxX + 4 || this.z < B.minZ - 4 || this.z > B.maxZ + 4;
+  }
+
+  _leave() {
+    this.state = 'away';
+    this.timer = this.opts.once ? Infinity : (this.opts.respawn ?? CONFIG.wolf.respawn);
   }
 
   // [CLAUDE] If the straight line to the target crosses the pen, take the shortest path around it:
@@ -336,6 +361,7 @@ export class Wolf {
   // [CLAUDE] the first waypoint. (A greedy "nearest corner" pick could flip-flop between two corners.)
   _route(tx, tz, world) {
     const p = world.pen;
+    if (!p || world.wolvesJumpPen) return { x: tx, z: tz };
     // [CLAUDE] Margin a bit under the wolf/sheep radius (0.55): neither can stand inside this box,
     // [CLAUDE] so a sheep pressed against the pen is still a reachable target.
     const m = 0.5;
@@ -409,14 +435,17 @@ export class Wolf {
       this.active = false;
       this.model.root.visible = false;
       this.timer -= dt;
-      if (this.timer <= 0 && flock.some((s) => !s.lost && !s.penned && !s.carried)) {
-        // [CLAUDE] Enter from the side or back edge farthest from the dog.
-        const { halfW, halfD } = CONFIG.field;
+      if (this.timer <= 0 && flock.some((s) => this._isPrey(s, world))) {
+        // [CLAUDE] Enter from the side or back edge farthest from the dog, level with the flock.
+        const B = world.bounds;
+        const live = flock.filter((s) => !s.lost);
+        const fz = live.reduce((a, s) => a + s.z, 0) / (live.length || 1);
+        const zNear = () => Math.max(B.minZ + 3, Math.min(B.maxZ - 3, fz + (this.rand() * 2 - 1) * 10));
         const spots = [
-          { x: -halfW - this.spawnOffset, z: (this.rand() * 2 - 1) * halfD * 0.8 },
-          { x: halfW + this.spawnOffset, z: (this.rand() * 2 - 1) * halfD * 0.8 },
-          { x: (this.rand() * 2 - 1) * halfW * 0.8, z: -halfD - this.spawnOffset },
+          { x: B.minX - this.spawnOffset, z: zNear() },
+          { x: B.maxX + this.spawnOffset, z: zNear() },
         ];
+        if (world.hasBackEdge) spots.push({ x: (B.minX + B.maxX) / 2 + (this.rand() * 2 - 1) * (B.maxX - B.minX) * 0.4, z: B.minZ - this.spawnOffset });
         spots.sort((a, b) => Math.hypot(b.x - dog.x, b.z - dog.z) - Math.hypot(a.x - dog.x, a.z - dog.z));
         Object.assign(this, spots[0]);
         this.vx = this.vz = 0;
@@ -426,7 +455,7 @@ export class Wolf {
         this.yaw = Math.atan2(-this.x, -this.z);
         sync(this);
         this.model.root.visible = true;
-        audio?.howl();
+        if (!this.opts.silent) audio?.howl();
       }
       return;
     }
@@ -437,10 +466,10 @@ export class Wolf {
     }
 
     if (this.state === 'stalk' || this.state === 'chase') {
-      if (!this.prey || this.prey.lost || this.prey.penned || this.prey.carried) {
+      if (!this.prey || !this._isPrey(this.prey, world)) {
         let best = null, bd = Infinity;
         for (const s of flock) {
-          if (s.lost || s.penned || s.carried) continue;
+          if (!this._isPrey(s, world)) continue;
           // [CLAUDE] Prefer stragglers: sheep far from the dog score better.
           const d = Math.hypot(s.x - this.x, s.z - this.z) - Math.hypot(s.x - dog.x, s.z - dog.z) * 0.5;
           if (d < bd) { bd = d; best = s; }
@@ -460,21 +489,20 @@ export class Wolf {
         }
       }
     } else if (this.state === 'carry') {
-      const t = this._edgeTarget();
+      const t = this._edgeTarget(world);
       this._moveTo(t.x, t.z, W.carrySpeed, dt, world);
-      if (this._outside()) {
+      if (this._outside(world)) {
         this.prey.lost = true;
         this.prey.carried = null;
         this.prey.model.root.visible = false;
         onLost?.(this.prey);
         this.prey = null;
-        this.state = 'away';
-        this.timer = W.respawn;
+        this._leave();
       }
     } else if (this.state === 'flee') {
-      const t = this._edgeTarget();
+      const t = this._edgeTarget(world);
       this._moveTo(t.x, t.z, W.fleeSpeed, dt, world);
-      if (this._outside()) { this.state = 'away'; this.timer = W.respawn; }
+      if (this._outside(world)) this._leave();
     }
 
     // [CLAUDE] Wolves slip through the perimeter fence but not the pen or its gate.

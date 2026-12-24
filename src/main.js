@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG, MODELS } from './config.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, SANDBOX } from './levels.js';
+import { MODES } from './modes.js';
 import { loadAssets, Model } from './assets.js';
 import { buildWorld, rng } from './world.js';
 import { Dog, Sheep, Wolf, collide } from './agents.js';
@@ -24,6 +25,16 @@ const camLook = new THREE.Vector3(0, 0, 0.8);
 const $ = (id) => document.getElementById(id);
 const overlay = $('overlay');
 const hud = $('hud');
+
+// [CLAUDE] The sandbox is a dev tool: listed only with ?dev in the URL.
+const DEV = new URLSearchParams(location.search).has('dev');
+const LIST = DEV ? [...LEVELS, SANDBOX] : LEVELS;
+
+// [CLAUDE] Save data. Keys are prefixed with the repo name: GitHub Pages sites on one account share localStorage.
+const SAVE = 'sheepdog-herding.';
+const unlockedCount = () => Math.max(1, Number(localStorage.getItem(SAVE + 'unlocked') || 1));
+const unlockUpTo = (n) => { if (n > unlockedCount()) localStorage.setItem(SAVE + 'unlocked', String(n)); };
+const isUnlocked = (i) => DEV || LIST[i].kind === 'sandbox' || i < unlockedCount();
 
 const G = {
   mode: 'loading',  // [CLAUDE] loading | title | playing | paused | result | viewer
@@ -95,63 +106,50 @@ window.addEventListener('keydown', (e) => {
     else if (G.mode === 'paused') resume();
   }
   if (k === 'r' && (G.mode === 'playing' || G.mode === 'paused')) startLevel(G.levelIndex);
-  if (k === 't' && G.mode === 'playing') tuner.toggle();
-  if (k === 'w' && G.mode === 'playing') spawnWolf(0, 1);
+  // [CLAUDE] Dev tools: tuning panel and test wolves, in the sandbox or with ?dev.
+  const dev = DEV || G.level?.kind === 'sandbox';
+  if (k === 't' && G.mode === 'playing' && dev) tuner.toggle();
+  if (k === 'w' && G.mode === 'playing' && dev) spawnWolf(0, {}, 1);
   if (k === ' ' && G.mode === 'playing') { e.preventDefault(); tryBark(); }
 });
 
 // ---------------------------------------------------------------- [CLAUDE] level setup
 
 function startLevel(index) {
-  const level = LEVELS[index];
+  const level = LIST[index];
   G.levelIndex = index;
   G.level = level;
+  G.modeRules = MODES[level.kind];
   G.world = buildWorld(level);
-  const scene = G.world.scene;
-  const rand = rng((level.seed || 1) * 97);
-  const P = CONFIG.pen;
-
-  G.dog = new Dog(P.x - 4, P.z + P.halfD + 4);
-  scene.add(G.dog.model.root);
-  G.dog.target = null;
-
-  // [CLAUDE] Sheep spawn in two or three loose groups in the front half of the field.
+  G.rand = rng((level.seed || 1) * 97);
   G.flock = [];
-  const list = [];
-  for (const [kind, count] of Object.entries(level.sheep)) for (let i = 0; i < count; i++) list.push(kind);
-  const { halfW, halfD } = CONFIG.field;
-  const groups = list.length > 7 ? 3 : 2;
-  const centers = [];
-  for (let gi = 0; gi < groups; gi++) {
-    centers.push({ x: (gi / (groups - 1 || 1) - 0.5) * (halfW * 1.3) + (rand() - 0.5) * 6, z: 2 + rand() * (halfD - 8) });
-  }
-  list.forEach((kind, i) => {
-    const c = centers[i % groups];
-    const s = new Sheep(c.x + (rand() - 0.5) * 7, c.z + (rand() - 0.5) * 6, kind, rand);
-    for (let k = 0; k < 3; k++) collide(s, 0.6, G.world);
-    G.flock.push(s);
-    scene.add(s.model.root);
-  });
-
   G.wolves = [];
-  for (let i = 0; i < (level.wolves || 0); i++) spawnWolf((level.wolfDelay || 15) + i * 20);
+  G.elapsed = 0;
+  G.barks = 0;
+  G.lostCount = 0;
+  G.grabs = 0;
+  G.winHold = 0;
+  G.effects = [];
+  G.lastPenned = 0;
+  G.shepherdWalking = false;
+  G.sheepFollow = null;
+  G.walk = undefined;
+  G.dog = new Dog(0, 0);
+  G.world.scene.add(G.dog.model.root);
 
-  // [CLAUDE] Ground marker under the cursor, and a reusable bark ring.
+  // [CLAUDE] Ground marker under the cursor.
   G.marker = new THREE.Mesh(
     new THREE.RingGeometry(0.35, 0.5, 16).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.8, depthWrite: false }),
   );
   G.marker.position.y = 0.05;
-  scene.add(G.marker);
+  G.world.scene.add(G.marker);
 
-  G.elapsed = 0;
-  G.barks = 0;
-  G.lostCount = 0;
-  G.winHold = 0;
-  G.effects = [];
-  G.lastPenned = 0;
-  G.sandboxCelebrated = false;
-  audio.setMood(level.night ? 'night' : 'day');
+  card(null);
+  G.modeRules.setup(G, api);
+  for (const s of G.flock) for (let k = 0; k < 3; k++) collide(s, 0.6, G.world);
+
+  audio.setMood(level.daylight > 0.6 ? 'night' : 'day');
   audio.resetPenMelody();
 
   hideOverlay();
@@ -162,17 +160,110 @@ function startLevel(index) {
   tuner.onRebuild(G);
 
   setTimeout(() => {
-    if (G.level !== level) return;
+    if (G.level !== level || G.mode !== 'playing') return;
     G.world.shepherd.trigger('whistle', 1);
     audio.whistle();
-    say(level.night ? 'stay close, the wolves are about' : 'come bye!');
+    const lines = { tutorial: 'easy now. let\'s learn.', unpen: 'out to pasture!', follow: 'walk on! stay with me.', pen: 'bring \'em home.', watch: 'keep watch till dawn...', sandbox: 'come bye!' };
+    say(lines[level.kind] || 'come bye!');
   }, 600);
 }
 
-function spawnWolf(delay, spawnOffset = 5) {
-  const w = new Wolf(delay, Math.random, spawnOffset);
+function spawnWolf(delay, opts = {}, spawnOffset = 5) {
+  const w = new Wolf(delay, Math.random, spawnOffset, opts);
   G.wolves.push(w);
   G.world.scene.add(w.model.root);
+}
+
+// [CLAUDE] Helpers the level rules (modes.js) use.
+const api = {
+  placeDog(x, z) { Object.assign(G.dog, { x, z, vx: 0, vz: 0, target: null }); },
+  // [CLAUDE] Spawn the level's flock (level.sheep counts) scattered in a rectangle, in `groups` loose clumps.
+  spawnFlock(rect, groups = 1) {
+    const rand = G.rand;
+    const list = [];
+    for (const [kind, count] of Object.entries(G.level.sheep)) for (let i = 0; i < count; i++) list.push(kind);
+    const centers = [];
+    for (let g = 0; g < groups; g++) centers.push({ x: rect.minX + (rect.maxX - rect.minX) * ((g + 0.5) / groups + (rand() - 0.5) * 0.15), z: rect.minZ + (rect.maxZ - rect.minZ) * (0.3 + rand() * 0.4) });
+    list.forEach((kind, i) => {
+      const c = centers[i % groups];
+      const spanX = groups > 1 ? 7 : rect.maxX - rect.minX, spanZ = groups > 1 ? 6 : rect.maxZ - rect.minZ;
+      const x = groups > 1 ? c.x + (rand() - 0.5) * spanX : rect.minX + rand() * spanX;
+      const z = groups > 1 ? c.z + (rand() - 0.5) * spanZ : rect.minZ + rand() * spanZ;
+      const s = new Sheep(x, z, kind, rand);
+      G.flock.push(s);
+      G.world.scene.add(s.model.root);
+    });
+  },
+  spawnWolf: (delay, opts) => spawnWolf(delay, opts),
+  say: (t, d) => say(t, d),
+  get audio() { return audio; },
+  chime: () => audio.chime(true),
+  note: () => safeAudio(() => audio.penNote()),
+  win: () => finish(true),
+  fail: (reason) => finish(false, reason),
+  loseSheep(s) {
+    if (s.lost) return;
+    s.lost = true;
+    s.model.root.visible = false;
+    if (s.mark) s.mark.visible = false;
+    G.lostCount++;
+  },
+  // [CLAUDE] A pulsing "!" over a sheep that's straying (follow level).
+  strayMark(s, on) {
+    if (!s.mark) {
+      s.mark = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ff5a3c', fog: false }));
+      s.mark.position.y = 1.7;
+      s.model.root.add(s.mark);
+    }
+    s.mark.visible = on && Math.sin(G.clock * 12) > -0.3;
+  },
+  // [CLAUDE] Glowing ring on the ground (tutorial targets).
+  ring(x, z) {
+    const m = new THREE.Mesh(
+      new THREE.RingGeometry(1.0, 1.35, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#7ff0ff', transparent: true, opacity: 0.85, depthWrite: false, fog: false }),
+    );
+    m.position.set(x, 0.06, z);
+    G.world.scene.add(m);
+    const r = { x, z, mesh: m, done: false };
+    G.effects.push({ pulse: m });
+    return r;
+  },
+  removeRing(r) { G.world.scene.remove(r.mesh); },
+  // [CLAUDE] Translucent goal area with a bright border (level 1's meadow).
+  zone(rect) {
+    const w = rect.maxX - rect.minX, d = rect.maxZ - rect.minZ;
+    const fill = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#fff3a0', transparent: true, opacity: 0.3, depthWrite: false }));
+    fill.position.set((rect.minX + rect.maxX) / 2, 0.04, (rect.minZ + rect.maxZ) / 2);
+    const edge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(rect.minX, 0.08, rect.minZ), new THREE.Vector3(rect.maxX, 0.08, rect.minZ),
+      new THREE.Vector3(rect.maxX, 0.08, rect.maxZ), new THREE.Vector3(rect.minX, 0.08, rect.maxZ),
+    ]), new THREE.LineBasicMaterial({ color: '#ffe066' }));
+    G.world.scene.add(fill, edge);
+    G.effects.push({ pulse: fill, base: 0.3 });
+  },
+  card: (step, i, n, progress) => card(step, i, n, progress),
+  cardProgress: (t) => { const el = document.getElementById('tut-progress'); if (el) el.textContent = t; },
+};
+
+// ---------------------------------------------------------------- [CLAUDE] tutorial card
+// [CLAUDE] Little drawn control icons so the controls are shown, not just described.
+const ICONS = {
+  mouse: `<svg viewBox="0 0 60 60" width="60" height="60"><rect x="18" y="8" width="24" height="38" rx="12" fill="none" stroke="#f4ead5" stroke-width="3"/><line x1="30" y1="8" x2="30" y2="22" stroke="#f4ead5" stroke-width="3"/><path d="M6 52 l10 -6 M54 52 l-10 -6 M30 58 v-8" stroke="#f2b86b" stroke-width="3" class="wiggle"/></svg>`,
+  creep: `<svg viewBox="0 0 60 60" width="60" height="60"><rect x="18" y="8" width="24" height="38" rx="12" fill="none" stroke="#f4ead5" stroke-width="3"/><line x1="30" y1="8" x2="30" y2="22" stroke="#f4ead5" stroke-width="3"/><text x="30" y="58" fill="#f2b86b" font-size="11" text-anchor="middle" font-family="monospace">slow</text></svg>`,
+  click: `<svg viewBox="0 0 120 60" width="120" height="60"><rect x="8" y="8" width="24" height="38" rx="12" fill="none" stroke="#f4ead5" stroke-width="3"/><path d="M8 20 a12 12 0 0 1 12 -12 v12 z" fill="#f2b86b" class="blink"/><text x="47" y="34" fill="#c9bda3" font-size="12" font-family="monospace">or</text><rect x="66" y="22" width="48" height="16" rx="3" fill="none" stroke="#f4ead5" stroke-width="3" class="blink"/><text x="90" y="54" fill="#c9bda3" font-size="10" text-anchor="middle" font-family="monospace">space</text></svg>`,
+  pen: `<svg viewBox="0 0 80 60" width="80" height="60"><path d="M10 10 h60 v30 h-22 M32 40 h-22 v-30" fill="none" stroke="#c0703a" stroke-width="3"/><circle cx="40" cy="52" r="4" fill="#fff"/><circle cx="30" cy="50" r="4" fill="#fff"/><path d="M40 46 v-8" stroke="#f2b86b" stroke-width="3" class="wiggle"/></svg>`,
+};
+
+function card(step, i, n, progress = '') {
+  const el = $('tutcard');
+  if (!step) { el.classList.add('hidden'); return; }
+  el.innerHTML = `<div class="tut-step">step ${i + 1} of ${n}</div>
+    <div class="tut-body"><div class="tut-icon">${ICONS[step.icon]}</div>
+    <div><div class="tut-title">${step.title}</div><div class="tut-text">${step.text}</div>
+    <div id="tut-progress">${progress}</div></div></div>`;
+  el.classList.remove('hidden');
 }
 
 // ---------------------------------------------------------------- [CLAUDE] barking
@@ -184,11 +275,13 @@ function tryBark() {
   audio.bark();
   G.barks++;
   const B = CONFIG.bark;
+  let hit = false;
   for (const s of G.flock) {
     if (s.lost || s.carried) continue;
     const d = Math.hypot(s.x - dog.x, s.z - dog.z);
-    if (d < B.radius) s.spookFrom(dog.x, dog.z, B.impulse * (1 - (d / B.radius) * 0.5), B.scatterDeg);
+    if (d < B.radius) { s.spookFrom(dog.x, dog.z, B.impulse * (1 - (d / B.radius) * 0.5), B.scatterDeg); hit = true; }
   }
+  G.modeRules.onBark?.(G, hit);
   for (const w of G.wolves) {
     if (Math.hypot(w.x - dog.x, w.z - dog.z) < B.wolfRadius && w.scare()) say('go on, get!');
   }
@@ -236,7 +329,8 @@ function safeAudio(fn) {
 function updateCamera(dt) {
   const C = CONFIG.camera;
   let cx, cz, dist;
-  if (!C.dynamic || !G.dog) {
+  const trail = G.world?.map === 'trail';
+  if ((!C.dynamic && !trail) || !G.dog) {
     cx = camLook.x; cz = camLook.z; dist = camState.fixedDist;
   } else {
     // [CLAUDE] Bounding box of the dog, every sheep not yet penned, and any wolf on the field.
@@ -244,7 +338,8 @@ function updateCamera(dt) {
     const add = (x, z) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); };
     for (const s of G.flock) if (!s.lost && (!s.penned || s.carried)) add(s.x, s.z);
     for (const w of G.wolves) if (w.active) add(w.x, w.z);
-    if (C.includePen) add(CONFIG.pen.x, CONFIG.pen.z + CONFIG.pen.halfD);
+    if (C.includePen && G.world.pen) add(CONFIG.pen.x, CONFIG.pen.z + CONFIG.pen.halfD);
+    for (const p of G.modeRules?.camPoints?.(G) || []) add(p.x, p.z);
     const pad = C.padding;
     minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
     cx = (minX + maxX) / 2;
@@ -259,11 +354,12 @@ function updateCamera(dt) {
     if (G.dog.stalking) dist *= C.stalkZoom;
     dist = THREE.MathUtils.clamp(dist, C.minDist, Math.min(C.maxDist, camState.fixedDist));
     // [CLAUDE] Don't waste the frame on space outside the field: keep the view's edges near the fence.
-    const { halfW, halfD } = CONFIG.field;
+    const B = G.world.bounds;
     const visW = dist * Math.tan(hHalf), visD = (dist * Math.tan(vHalf)) / Math.sin(CAM_PITCH);
     const slack = 3;
-    cx = halfW + slack > visW ? THREE.MathUtils.clamp(cx, -halfW - slack + visW, halfW + slack - visW) : 0;
-    cz = halfD + slack > visD ? THREE.MathUtils.clamp(cz, -halfD - slack + visD, halfD + slack - visD) : camLook.z;
+    const midX = (B.minX + B.maxX) / 2, midZ = (B.minZ + B.maxZ) / 2;
+    cx = (B.maxX - B.minX) / 2 + slack > visW ? THREE.MathUtils.clamp(cx, B.minX - slack + visW, B.maxX + slack - visW) : midX;
+    cz = (B.maxZ - B.minZ) / 2 + slack > visD ? THREE.MathUtils.clamp(cz, B.minZ - slack + visD, B.maxZ + slack - visD) : midZ + camLook.z;
   }
   if (camState.snap) {
     camState.center.set(cx, 0, cz);
@@ -278,6 +374,7 @@ function updateCamera(dt) {
   }
   camera.position.copy(camState.center).addScaledVector(CAM_DIR, camState.dist);
   camera.lookAt(camState.center);
+  G.world?.focus(camState.center.x, camState.center.z);
 }
 
 // ---------------------------------------------------------------- [CLAUDE] main update
@@ -290,9 +387,9 @@ function update(dt) {
   if (pointer.has) {
     raycaster.setFromCamera(pointer.ndc, camera);
     if (raycaster.ray.intersectPlane(groundPlane, hit)) {
-      const { halfW, halfD } = CONFIG.field;
-      hit.x = THREE.MathUtils.clamp(hit.x, -halfW, halfW);
-      hit.z = THREE.MathUtils.clamp(hit.z, -halfD, halfD);
+      const B = world.bounds;
+      hit.x = THREE.MathUtils.clamp(hit.x, B.minX, B.maxX);
+      hit.z = THREE.MathUtils.clamp(hit.z, B.minZ, B.maxZ);
       dog.target = { x: hit.x, z: hit.z };
       G.marker.position.x = hit.x;
       G.marker.position.z = hit.z;
@@ -302,103 +399,103 @@ function update(dt) {
 
   dog.update(dt, world, flock);
   const ctx = {
-    flock, dog, wolves, world, audio,
+    flock, dog, wolves, world, audio, shepherd: G.sheepFollow,
     onLost: () => { G.lostCount++; say('oh no...'); },
   };
   for (const s of flock) s.update(dt, ctx);
   for (const w of wolves) {
-    const wasAway = w.state === 'away';
+    const was = w.state;
     w.update(dt, ctx);
-    if (wasAway && w.state === 'stalk') { say('wolf!'); if (CONFIG.music.wolfSting) safeAudio(() => audio.wolfSting()); }
+    if (was === 'away' && w.state === 'stalk' && !w.opts.silent) { say('wolf!'); if (CONFIG.music.wolfSting) safeAudio(() => audio.wolfSting()); }
+    if (was !== 'carry' && w.state === 'carry') G.grabs++;
   }
 
-  // [CLAUDE] Shepherd turns to watch the dog.
+  // [CLAUDE] A standing shepherd turns to watch the dog (the follow level walks him itself).
   const sh = world.shepherd;
-  const want = Math.atan2(dog.x - sh.root.position.x, dog.z - sh.root.position.z);
-  let d = want - sh.root.rotation.y;
-  d = Math.atan2(Math.sin(d), Math.cos(d));
-  sh.root.rotation.y += d * Math.min(1, dt * 1.5);
-  sh.update(dt, 0);
+  if (!G.shepherdWalking) {
+    const want = Math.atan2(dog.x - sh.root.position.x, dog.z - sh.root.position.z);
+    let d = want - sh.root.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    sh.root.rotation.y += d * Math.min(1, dt * 1.5);
+    sh.update(dt, 0);
+  }
   world.update(dt, G.clock);
 
   for (const fx of G.effects) {
+    if (fx.pulse) { fx.pulse.material.opacity = (fx.base ?? 0.7) * (0.75 + 0.25 * Math.sin(G.clock * 4)); continue; }
     fx.t += dt;
     const k = fx.t / fx.dur;
     fx.mesh.scale.setScalar(1 + k * (fx.r - 1));
     fx.mesh.material.opacity = 0.9 * (1 - k);
   }
   G.effects = G.effects.filter((fx) => {
-    if (fx.t < fx.dur) return true;
+    if (fx.pulse || fx.t < fx.dur) return true;
     world.scene.remove(fx.mesh);
     return false;
   });
 
-  // [CLAUDE] Win / lose checks.
-  const alive = flock.filter((s) => !s.lost);
-  const penned = alive.filter((s) => s.penned && !s.carried).length;
-  if (penned > G.lastPenned && penned < alive.length && Math.random() < 0.5) say(['good dog', 'that\'s it', 'steady now'][Math.floor(Math.random() * 3)], 1.6);
-  // [CLAUDE] One climbing harp note per newly penned sheep (rolled if several at once).
-  // [CLAUDE] lastPenned is updated first, and audio errors are caught, so a sound bug can never freeze the game.
-  const newlyPenned = penned - G.lastPenned;
-  G.lastPenned = penned;
-  for (let i = 0; i < newlyPenned; i++) safeAudio(() => audio.penNote());
-  const allIn = alive.length > 0 && penned === alive.length;
-
-  if (level.sandbox) {
-    if (allIn && !G.sandboxCelebrated) { G.sandboxCelebrated = true; say('all in! [r] to reset'); world.shepherd.trigger('cheer', 1.5); audio.chime(true); }
-    if (!allIn) G.sandboxCelebrated = false;
-  } else {
-    G.winHold = allIn ? G.winHold + dt : 0;
-    const minPenned = level.minPenned ?? Math.ceil(flock.length / 2);
-    if (G.winHold > 0.6) finish(true);
-    else if (alive.length < minPenned) finish(false, 'the wolves got too many');
-    else if (level.time > 0 && G.elapsed >= level.time) finish(false, 'out of time');
+  // [CLAUDE] Harp note per sheep newly penned (levels that are about the pen only).
+  const nPenned = flock.filter((s) => !s.lost && s.penned && !s.carried).length;
+  if (level.kind === 'pen' || level.kind === 'tutorial' || level.kind === 'sandbox') {
+    const fresh = nPenned - G.lastPenned;
+    if (fresh > 0 && Math.random() < 0.5 && nPenned < flock.length) say(['good dog', 'that\'s it', 'steady now'][Math.floor(Math.random() * 3)], 1.6);
+    for (let i = 0; i < fresh; i++) safeAudio(() => audio.penNote());
   }
+  G.lastPenned = nPenned;
 
-  updateHud(penned, alive.length);
+  G.modeRules.update(G, api, dt);
+  if (G.mode !== 'playing') return;
+
+  updateHud();
   updateBubble(dt);
 }
 
-function updateHud(penned) {
-  const { level } = G;
-  const t = level.time > 0 ? Math.max(0, level.time - G.elapsed) : G.elapsed;
-  const mm = Math.floor(t / 60), ss = Math.floor(t % 60).toString().padStart(2, '0');
-  $('hud-time').textContent = `${mm}:${ss}`;
-  $('hud-penned').textContent = `${penned}/${G.flock.length}`;
+function fmtTime(t) {
+  t = Math.max(0, t);
+  return `${Math.floor(t / 60)}:${Math.floor(t % 60).toString().padStart(2, '0')}`;
+}
+
+function updateHud() {
+  const h = G.modeRules.hud(G);
+  $('hud-time-label').textContent = h.time[0];
+  $('hud-time').textContent = fmtTime(h.time[1]);
+  $('hud-goal-label').textContent = h.goal[0];
+  $('hud-goal').textContent = h.goal[1];
   $('hud-lost').textContent = G.lostCount;
   $('hud-barks').textContent = G.barks;
 }
 
 // ---------------------------------------------------------------- [CLAUDE] results and scoring
 
-function starsFor(level, elapsed, barks, lost) {
-  return [
-    { ok: elapsed <= level.parTime, label: `under ${level.parTime}s` },
-    { ok: barks <= level.parBarks, label: `${level.parBarks} barks or fewer` },
-    { ok: lost === 0, label: 'no sheep lost' },
-  ];
-}
-
-function bestStars(id) { return Number(localStorage.getItem('sheepdog.stars.' + id) || 0); }
+function bestStars(id) { return Number(localStorage.getItem(SAVE + 'stars.' + id) || 0); }
 
 function finish(won, reason) {
+  if (G.mode !== 'playing') return;
   G.mode = 'result';
   tuner.hide();
+  card(null);
   const level = G.level;
+  const next = G.levelIndex + 1 < LEVELS.length && level.kind !== 'sandbox' ? G.levelIndex + 1 : null;
   if (won) {
     G.world.shepherd.trigger('cheer', 2);
     say('that\'ll do.', 3);
     audio.chime(true);
-    const rows = starsFor(level, G.elapsed, G.barks, G.lostCount);
-    const n = rows.filter((r) => r.ok).length;
-    if (n > bestStars(level.id)) localStorage.setItem('sheepdog.stars.' + level.id, n);
-    localStorage.setItem('sheepdog.cleared.' + level.id, '1');
-    const next = G.levelIndex + 1 < LEVELS.length ? G.levelIndex + 1 : null;
+    if (level.kind !== 'sandbox') unlockUpTo(G.levelIndex + 2);
+    const rows = G.modeRules.stars?.(G);
+    let starHtml = '';
+    if (rows) {
+      const n = rows.filter((r) => r.ok).length;
+      if (n > bestStars(level.id)) localStorage.setItem(SAVE + 'stars.' + level.id, n);
+      starHtml = `<div class="big-stars stars">${starString(n)}</div>
+        ${rows.map((r) => `<div class="result-row ${r.ok ? 'ok' : ''}">${r.ok ? '★' : '·'} ${r.label}</div>`).join('')}
+        <p class="help">time ${fmtTime(G.elapsed)} · barks ${G.barks} · lost ${G.lostCount}</p>`;
+    }
+    const last = next === null && level.kind !== 'sandbox';
     showPanel(`
-      <h2>${level.name} cleared</h2>
-      <div class="big-stars stars">${starString(n)}</div>
-      ${rows.map((r) => `<div class="result-row ${r.ok ? 'ok' : ''}">${r.ok ? '★' : '·'} ${r.label}</div>`).join('')}
-      <p class="help">time ${G.elapsed.toFixed(1)}s · barks ${G.barks} · lost ${G.lostCount}</p>
+      <h2>${level.kind === 'tutorial' ? 'tutorial complete' : level.name + ' cleared'}</h2>
+      ${level.kind === 'tutorial' ? '<p class="sub">level 1 unlocked.</p>' : ''}
+      ${starHtml}
+      ${last ? '<p class="sub">dawn breaks. the flock is safe. thanks for playing.</p>' : ''}
       <div>
         <button data-act="retry">retry</button>
         <button data-act="levels">levels</button>
@@ -431,7 +528,7 @@ function showPanel(html, dim = false) {
     if (act === 'next') startLevel(G.levelIndex + 1);
     if (act === 'levels') showTitle();
     if (act === 'resume') resume();
-    if (act.startsWith('level:')) startLevel(Number(act.slice(6)));
+    if (act.startsWith('level:') && isUnlocked(Number(act.slice(6)))) startLevel(Number(act.slice(6)));
   }));
 }
 function hideOverlay() { overlay.classList.add('hidden'); }
@@ -442,15 +539,20 @@ function showTitle() {
   audio.setMood('day');
   tuner.hide();
   hud.classList.add('hidden');
-  if (!G.world) {
-    // [CLAUDE] A pretty backdrop for the menu: the first real level, idling.
-    G.world = buildWorld(LEVELS[1]);
-  }
-  const items = LEVELS.map((l, i) => `
-    <button data-act="level:${i}" ${i === 0 ? 'class="primary"' : ''}>
-      <span>${l.name}</span>
-      <span class="stars">${l.sandbox ? 'sandbox' : starString(bestStars(l.id))}</span>
-    </button>`).join('');
+  card(null);
+  // [CLAUDE] A calm backdrop for the menu: the farm in daylight, idling.
+  G.world = buildWorld(LEVELS[1]);
+  G.flock = []; G.wolves = []; G.dog = null;
+  camState.snap = true;
+  updateCamera(0);
+  // [CLAUDE] The next level to play is highlighted; locked ones are greyed out.
+  const nextUp = Math.min(unlockedCount(), LEVELS.length) - 1;
+  const items = LIST.map((l, i) => {
+    const open = isUnlocked(i);
+    const right = !open ? '🔒' : l.kind === 'sandbox' ? 'sandbox' : l.kind === 'tutorial' ? '' : starString(bestStars(l.id));
+    return `<button data-act="level:${i}" class="${i === nextUp ? 'primary' : ''} ${open ? '' : 'locked'}" ${open ? '' : 'disabled'}>
+      <span>${l.name}</span><span class="stars">${right}</span></button>`;
+  }).join('');
   showPanel(`
     <h1>sheepdog</h1>
     <p class="sub">a small lofi herding game</p>
@@ -459,14 +561,14 @@ function showTitle() {
       the dog follows your mouse · click or space to bark<br>
       sheep move away from you, so steer by where you stand<br>
       barking pushes hard but scatters the flock<br>
-      [m] music · [c] crt · [p] pixels · [v] camera · [esc] pause
+      [m] music · [c] crt · [p] pixels · [v] camera · [r] restart · [esc] pause
     </p>`);
 }
 
 function pause() {
   G.mode = 'paused';
   showPanel(`<h2>paused</h2>
-    <p class="help">[r] restart · [t] tuning (in level)</p>
+    <p class="help">[r] restart</p>
     <div><button data-act="levels">levels</button><button class="primary" data-act="resume">resume</button></div>`, true);
 }
 function resume() { hideOverlay(); G.mode = 'playing'; }
@@ -548,4 +650,6 @@ async function boot() {
 boot();
 
 // [CLAUDE] Exposed for debugging and automated smoke tests.
-window.__game = { G, startLevel, tryBark, CONFIG, cam: camState, audio };
+window.__game = { G, startLevel, tryBark, CONFIG, cam: camState, audio, LIST };
+// [CLAUDE] Advance the simulation one step without rendering (used by automated playtest bots).
+window.__step = (dt) => { G.clock += dt; if (G.mode === 'playing') update(dt); };

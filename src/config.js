@@ -6,6 +6,10 @@ export const CONFIG = {
   // [CLAUDE] The frame is upscaled with nearest filtering, then the CRT shader runs on top.
   lowResHeight: 270,
 
+  // [CLAUDE] The final game uses the code-built placeholder models, so no .glb files are requested.
+  // [CLAUDE] Set true (or add ?models to the URL) to load assets/models/*.glb again.
+  loadModels: false,
+
   field: { halfW: 24, halfD: 16 },
 
   // [CLAUDE] Pen sits at the far (back) side of the field. Gate opening faces the player (+Z).

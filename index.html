@@ -22,8 +22,8 @@
   <div id="hud" class="hidden">
     <div class="hud-left">
       <div id="hud-level">level</div>
-      <div><span class="label">time</span> <span id="hud-time">0:00</span></div>
-      <div><span class="label">penned</span> <span id="hud-penned">0/0</span></div>
+      <div><span class="label" id="hud-time-label">time</span> <span id="hud-time">0:00</span></div>
+      <div><span class="label" id="hud-goal-label">penned</span> <span id="hud-goal">0/0</span></div>
       <div><span class="label">lost</span> <span id="hud-lost">0</span></div>
       <div><span class="label">barks</span> <span id="hud-barks">0</span></div>
     </div>
@@ -32,10 +32,11 @@
       <div>[c] crt</div>
       <div>[v] camera</div>
       <div>[p] pixels</div>
-      <div>[t] tuning</div>
       <div>[esc] pause</div>
     </div>
     <div id="bubble" class="hidden"></div>
+    <!-- [CLAUDE] Tutorial instruction card (filled by main.js). -->
+    <div id="tutcard" class="hidden"></div>
   </div>
 
   <!-- [CLAUDE] Overlay screens: title, level select, pause, results. Filled in by ui code in main.js. -->

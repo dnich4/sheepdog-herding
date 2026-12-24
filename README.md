@@ -21,8 +21,8 @@ python -m http.server 8000
 |---|---|
 | mouse | the dog runs to the cursor |
 | click / space | bark. Each bark makes nearby sheep warier for a while |
-| t | tuning sliders (live) |
-| w | spawn a wolf right at the field edge (any level) |
+| t | tuning sliders (`?dev` or test field only) |
+| w | spawn a wolf at the field edge (`?dev` or test field only) |
 | r | restart level |
 | v | toggle dynamic / fixed camera |
 | c | toggle CRT filter |
@@ -34,16 +34,19 @@ Move slowly near sheep and the dog drops into a stalk, which moves the flock at 
 
 ## Levels
 
-- **test field**: sandbox with no timer, a mixed flock, and the tuning panel. Use it to feel out the mechanics.
-- **morning meadow**: 6 calm sheep.
-- **bramble field**: flighty and stubborn sheep, plus more bushes.
-- **nightfall**: night with a wolf. Bark or get close to drive it off. If it grabs a sheep, bark to make it drop it.
+- **tutorial**: shows each control with an icon and waits until you do it: visit three rings, stalk for two seconds, bark at a sheep, pen three sheep.
+- **1 · morning: out to pasture**: get the flock out of the pen and into the glowing pasture.
+- **2 · the long walk**: the shepherd walks a 90 second trail and won't wait. Keep the flock with him while day turns to night. A howl warns that wolves are coming near the end. A sheep left too far behind for too long is lost.
+- **3 · evening: bring them home**: pen a mixed flock at dusk.
+- **4 · night watch**: the flock starts penned. Wolves slip in quietly and can hop the fence. Keep them off until dawn and lose no more than 3.
 
-You earn stars for beating the par time, barking no more than the par count, and losing no sheep.
+Finishing a level unlocks the next one for good (saved in localStorage under `sheepdog-herding.*`). Each level has three stars.
 
-## Swapping in models
+Add `?dev` to the URL to unlock everything and get the **test field** sandbox, the tuning panel and the wolf key.
 
-Drop `.glb` files into `assets/models/` using the names in [docs/ART_SPEC.md](docs/ART_SPEC.md) and refresh. Anything missing stays a placeholder. Open `?viewer` to check scale and facing.
+## Models
+
+The game ships with the code-built placeholder models. `.glb` loading is still there but off: add `?models` to the URL (or set `CONFIG.loadModels`) to look for files in `assets/models/` named as in [docs/ART_SPEC.md](docs/ART_SPEC.md).
 
 ## Where things are
 
@@ -51,6 +54,7 @@ Drop `.glb` files into `assets/models/` using the names in [docs/ART_SPEC.md](do
 index.html, style.css     page, HUD, menus
 src/config.js             every tuning number, the model manifest, the gait table
 src/levels.js             level definitions
+src/modes.js              per-level rules (tutorial, unpen, follow, pen, watch)
 src/main.js               game loop, input, scoring, menus, model viewer
 src/agents.js             dog, sheep (boids), wolf
 src/world.js              field, fences, pen, props, lighting
