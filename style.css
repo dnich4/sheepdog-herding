@@ -1,4 +1,4 @@
-/* [CLAUDE] Lofi look: muted palette, monospace lowercase text, chunky pixel canvas. */
+/* Lofi look: muted palette, monospace lowercase text, chunky pixel canvas. */
 :root {
   --ink: #f4ead5;
   --ink-dim: #c9bda3;
@@ -24,7 +24,7 @@ html, body {
   display: block;
   width: 100vw;
   height: 100vh;
-  /* [CLAUDE] Keeps upscaled low-res frames crisp instead of blurry. */
+  /* Keeps upscaled low-res frames crisp instead of blurry. */
   image-rendering: pixelated;
   cursor: crosshair;
 }
@@ -100,7 +100,7 @@ button.primary { background: var(--accent); color: #2a2530; }
 .result-row { color: var(--ink-dim); margin: 3px 0; }
 .result-row.ok { color: var(--good); }
 
-/* [CLAUDE] Tuning panel (press t in a level). */
+/* Tuning panel (press t in a level). */
 #tuner {
   position: fixed;
   right: 12px;
@@ -120,10 +120,10 @@ button.primary { background: var(--accent); color: #2a2530; }
 #tuner output { text-align: right; color: var(--ink-dim); }
 #tuner button { font-size: 12px; padding: 6px 10px; margin: 8px 4px 0 0; }
 
-/* [CLAUDE] Locked levels on the title screen. */
+/* Locked levels on the title screen. */
 .levels button.locked { opacity: 0.4; cursor: default; }
 
-/* [CLAUDE] Tutorial instruction card, bottom center. */
+/* Tutorial instruction card, bottom center. */
 #tutcard {
   position: absolute;
   bottom: 18px;

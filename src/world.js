@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { Model } from './assets.js';
 
-// [CLAUDE] Small seeded RNG so a level's layout is identical every time it loads.
+// Small seeded RNG so a level's layout is identical every time it loads.
 export function rng(seed) {
   let a = seed >>> 0;
   return () => {
@@ -14,7 +14,7 @@ export function rng(seed) {
   };
 }
 
-// [CLAUDE] Lighting keyframes. world.setDaylight(k) blends them: k = 0 day, 0.5 dusk, 1 night.
+// Lighting keyframes. world.setDaylight(k) blends them: k = 0 day, 0.5 dusk, 1 night.
 const DAY = {
   sky: '#9fd8ff', fogNear: 60, fogFar: 140,
   hemiSky: '#fff6e0', hemiGround: '#5c8a3e', hemi: 1.9,
@@ -35,15 +35,15 @@ const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 function mix(a, b, t) { return a + (b - a) * t; }
 function mixColor(out, a, b, t) { return out.copy(_c1.set(a)).lerp(_c2.set(b), t); }
 
-// [CLAUDE] Shepherd's walking route for the trail map: winds gently up the field toward -Z.
+// Shepherd's walking route for the trail map: winds gently up the field toward -Z.
 export function trailPath() {
   const pts = [];
   for (let z = 0; z >= -118; z -= 2) pts.push({ x: Math.sin(z * 0.045) * 8 + Math.sin(z * 0.11) * 2, z });
   return pts;
 }
 
-// [CLAUDE] Builds the scene for one level and returns the world: bounds, colliders, pen test, shepherd, lights.
-// [CLAUDE] level.map: 'farm' (fenced field with the pen) or 'trail' (long walk, no pen).
+// Builds the scene for one level and returns the world: bounds, colliders, pen test, shepherd, lights.
+// level.map: 'farm' (fenced field with the pen) or 'trail' (long walk, no pen).
 export function buildWorld(level) {
   const map = level.map || 'farm';
   const rand = rng(level.seed || 1);
@@ -74,15 +74,15 @@ export function buildWorld(level) {
     scene,
     map,
     bounds,
-    segments: [],   // [CLAUDE] fence colliders: { ax, az, bx, bz, perimeter }
-    circles: [],    // [CLAUDE] round colliders: { x, z, r }
+    segments: [],   // fence colliders: { ax, az, bx, bz, perimeter }
+    circles: [],    // round colliders: { x, z, r }
     props: [],
     path,
     pen: null,
-    // [CLAUDE] Level switches read by the agents.
-    penAttract: level.penAttract !== false,   // [CLAUDE] calm sheep in the pen drift to its middle
-    wolvesJumpPen: !!level.wolvesJumpPen,     // [CLAUDE] wolves hop the pen fence (night watch)
-    hasBackEdge: map === 'farm',              // [CLAUDE] wolves may enter/leave over the back fence
+    // Level switches read by the agents.
+    penAttract: level.penAttract !== false,   // calm sheep in the pen drift to its middle
+    wolvesJumpPen: !!level.wolvesJumpPen,     // wolves hop the pen fence (night watch)
+    hasBackEdge: map === 'farm',              // wolves may enter/leave over the back fence
     daylight: 0,
   };
 
@@ -112,14 +112,14 @@ export function buildWorld(level) {
     }
   };
 
-  // [CLAUDE] Perimeter. Wolves ignore these segments (they slip under/over).
+  // Perimeter. Wolves ignore these segments (they slip under/over).
   const B = bounds;
   addFence(B.minX, B.minZ, B.maxX, B.minZ, true);
   addFence(B.maxX, B.minZ, B.maxX, B.maxZ, true);
   addFence(B.maxX, B.maxZ, B.minX, B.maxZ, true);
   addFence(B.minX, B.maxZ, B.minX, B.minZ, true);
 
-  // [CLAUDE] Keep-clear spots for obstacle scattering.
+  // Keep-clear spots for obstacle scattering.
   const keepClear = [];
 
   if (map === 'farm') {
@@ -127,7 +127,7 @@ export function buildWorld(level) {
     world.pen = { minX: P.x - P.halfW, maxX: P.x + P.halfW, minZ: P.z - P.halfD, maxZ: P.z + P.halfD };
     const { minX, maxX, minZ, maxZ } = world.pen;
     const g = P.gateHalf;
-    // [CLAUDE] Pen: three solid sides, front side split by the gate opening. Tagged so night wolves can hop them.
+    // Pen: three solid sides, front side split by the gate opening. Tagged so night wolves can hop them.
     const penFence = (ax, az, bx, bz) => { addFence(ax, az, bx, bz); world.segments[world.segments.length - 1].pen = true; };
     penFence(minX, minZ, maxX, minZ);
     penFence(minX, minZ, minX, maxZ);
@@ -135,7 +135,7 @@ export function buildWorld(level) {
     penFence(minX, maxZ, P.x - g, maxZ);
     penFence(P.x + g, maxZ, maxX, maxZ);
 
-    // [CLAUDE] Invisible bar across the gate that only wolves collide with, so they can't walk into the pen.
+    // Invisible bar across the gate that only wolves collide with, so they can't walk into the pen.
     world.segments.push({ ax: P.x - g, az: maxZ, bx: P.x + g, bz: maxZ, wolfOnly: true, pen: true });
 
     for (const sx of [-1, 1]) {
@@ -150,7 +150,7 @@ export function buildWorld(level) {
     placeProp(world, 'hay_bale', minX - 2.4, maxZ - 2.6, -0.2, 0.7);
     placeProp(world, 'sign', P.x - g - 1.2, maxZ + 0.6, 0.2, 0);
 
-    // [CLAUDE] Shepherd stands beside the gate, leaning on the fence (flush, so sheep can't wedge behind him).
+    // Shepherd stands beside the gate, leaning on the fence (flush, so sheep can't wedge behind him).
     const shepherd = new Model('shepherd');
     shepherd.root.position.set(P.x + g + 2.6, 0, maxZ + 0.65);
     shepherd.root.rotation.y = -0.35;
@@ -169,7 +169,7 @@ export function buildWorld(level) {
 
     keepClear.push({ minX: minX - 5, maxX: maxX + 5, minZ: B.minZ, maxZ: maxZ + 6 });
   } else {
-    // [CLAUDE] Trail: the shepherd walks the path, so he isn't a static collider. A sign marks the end.
+    // Trail: the shepherd walks the path, so he isn't a static collider. A sign marks the end.
     const start = path[0];
     const shepherd = new Model('shepherd');
     shepherd.root.position.set(start.x, 0, start.z);
@@ -183,7 +183,7 @@ export function buildWorld(level) {
     world.lamp = null;
   }
 
-  // [CLAUDE] Obstacles. Kept clear of the pen approach, the shepherd's path and the field edge.
+  // Obstacles. Kept clear of the pen approach, the shepherd's path and the field edge.
   const placed = [];
   const clearOf = (x, z, d) => placed.every((p) => Math.hypot(p.x - x, p.z - z) > d);
   const nearPath = (x, z) => path && path.some((p) => Math.hypot(p.x - x, p.z - z) < 5);
@@ -203,7 +203,7 @@ export function buildWorld(level) {
   scatter(level.obstacles?.rocks || 0, ['rock_a', 'rock_b'], 0.7);
   world.obstacles = placed;
 
-  // [CLAUDE] Ground clutter (no collision), density scaled to the map's area.
+  // Ground clutter (no collision), density scaled to the map's area.
   const area = (B.maxX - B.minX + 40) * (B.maxZ - B.minZ + 28);
   for (let i = 0; i < Math.round(area / 50); i++) {
     const x = mix(B.minX - 20, B.maxX + 20, rand());
@@ -214,7 +214,7 @@ export function buildWorld(level) {
     scene.add(m.root);
   }
 
-  // [CLAUDE] Tree line around the back and sides. Skipped in front so it never blocks the camera.
+  // Tree line around the back and sides. Skipped in front so it never blocks the camera.
   const depth = B.maxZ - B.minZ;
   const nTrees = Math.round(46 * Math.max(1, depth / 32));
   for (let i = 0; i < nTrees; i++) {
@@ -231,7 +231,7 @@ export function buildWorld(level) {
 
   world.motes = makeMotes(scene, rand, B);
 
-  // [CLAUDE] Blend lighting between day (0), dusk (0.5) and night (1).
+  // Blend lighting between day (0), dusk (0.5) and night (1).
   world.setDaylight = (k) => {
     k = Math.max(0, Math.min(1, k));
     world.daylight = k;
@@ -256,7 +256,7 @@ export function buildWorld(level) {
   };
   world.setDaylight(level.daylight ?? 0);
 
-  // [CLAUDE] Keep the shadow-casting sun centered on the action (the trail map is long).
+  // Keep the shadow-casting sun centered on the action (the trail map is long).
   world.focus = (x, z) => {
     sun.target.position.set(x, 0, z);
     sun.position.set(x - 22, world.sunY, z + 18);
@@ -295,7 +295,7 @@ function makeGround(B, rand, map, path) {
   geo.translate(cx, 0, cz);
   const pos = geo.attributes.position;
   const colors = [];
-  // [CLAUDE] Day colors; night is done by tinting the material in setDaylight.
+  // Day colors; night is done by tinting the material in setDaylight.
   const inside = new THREE.Color('#7cc94f');
   const outside = new THREE.Color('#4fa03d');
   const dirt = new THREE.Color('#d9a35a');
@@ -304,16 +304,16 @@ function makeGround(B, rand, map, path) {
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i);
     const inField = x > B.minX && x < B.maxX && z > B.minZ && z < B.maxZ;
-    // [CLAUDE] Gentle hills outside the fence only; the play area stays flat.
+    // Gentle hills outside the fence only; the play area stays flat.
     const dOut = Math.max(B.minX - x, x - B.maxX, B.minZ - z, z - B.maxZ, 0);
     if (dOut > 1) pos.setY(i, Math.sin(x * 0.15) * Math.cos(z * 0.13) * Math.min(dOut * 0.25, 3) + dOut * 0.05);
     c.copy(inField ? inside : outside);
     c.offsetHSL((rand() - 0.5) * 0.02, 0, (rand() - 0.5) * 0.05);
     if (map === 'farm') {
-      // [CLAUDE] Worn dirt path leading to the pen gate.
+      // Worn dirt path leading to the pen gate.
       if (Math.abs(x - pen.x) < 1.6 + Math.sin(z * 0.4) * 0.3 && z > pen.z + pen.halfD - 1 && z < pen.z + pen.halfD + 9) c.lerp(dirt, 0.7);
     } else if (path && z < path[0].z + 2 && z > path[path.length - 1].z - 2) {
-      // [CLAUDE] Dirt track along the shepherd's route.
+      // Dirt track along the shepherd's route.
       const i0 = Math.max(0, Math.min(path.length - 1, Math.round((path[0].z - z) / 2)));
       if (Math.abs(x - path[i0].x) < 1.3 + Math.sin(z * 0.37) * 0.3) c.lerp(dirt, 0.6);
     }

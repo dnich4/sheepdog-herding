@@ -9,7 +9,7 @@ import { AudioEngine } from './audio.js';
 import { Post } from './crt.js';
 import { buildTuner } from './tuner.js';
 
-// [CLAUDE] Entry point: renderer, input, game state machine (title -> playing -> result), HUD.
+// Entry point: renderer, input, game state machine (title -> playing -> result), HUD.
 
 const canvas = document.getElementById('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
@@ -26,18 +26,18 @@ const $ = (id) => document.getElementById(id);
 const overlay = $('overlay');
 const hud = $('hud');
 
-// [CLAUDE] The sandbox is a dev tool: listed only with ?dev in the URL.
+// The sandbox is a dev tool: listed only with ?dev in the URL.
 const DEV = new URLSearchParams(location.search).has('dev');
 const LIST = DEV ? [...LEVELS, SANDBOX] : LEVELS;
 
-// [CLAUDE] Save data. Keys are prefixed with the repo name: GitHub Pages sites on one account share localStorage.
+// Save data. Keys are prefixed with the repo name: GitHub Pages sites on one account share localStorage.
 const SAVE = 'sheepdog-herding.';
 const unlockedCount = () => Math.max(1, Number(localStorage.getItem(SAVE + 'unlocked') || 1));
 const unlockUpTo = (n) => { if (n > unlockedCount()) localStorage.setItem(SAVE + 'unlocked', String(n)); };
 const isUnlocked = (i) => DEV || LIST[i].kind === 'sandbox' || i < unlockedCount();
 
 const G = {
-  mode: 'loading',  // [CLAUDE] loading | title | playing | paused | result | viewer
+  mode: 'loading',  // loading | title | playing | paused | result | viewer
   level: null,
   levelIndex: 0,
   world: null,
@@ -54,9 +54,9 @@ const G = {
   clock: 0,
 };
 
-// ---------------------------------------------------------------- [CLAUDE] layout
+// ---------------------------------------------------------------- layout
 
-// [CLAUDE] The camera always looks down the same angle; only its target point and distance change.
+// The camera always looks down the same angle; only its target point and distance change.
 const CAM_DIR = new THREE.Vector3(0, 36, 26).normalize();
 const CAM_PITCH = Math.atan2(36, 26);
 const camState = { center: new THREE.Vector3(0, 0, 0.8), dist: 44, fixedDist: 44, snap: true };
@@ -65,7 +65,7 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // [CLAUDE] Pull the camera back on narrow screens so the whole field stays in view.
+  // Pull the camera back on narrow screens so the whole field stays in view.
   const k = Math.max(1, 1.65 / camera.aspect);
   camera.position.set(0, 36 * k, 26 * k);
   camera.lookAt(camLook);
@@ -75,7 +75,7 @@ function resize() {
 }
 window.addEventListener('resize', resize);
 
-// ---------------------------------------------------------------- [CLAUDE] input
+// ---------------------------------------------------------------- input
 
 const pointer = { ndc: new THREE.Vector2(), has: false };
 const raycaster = new THREE.Raycaster();
@@ -106,14 +106,14 @@ window.addEventListener('keydown', (e) => {
     else if (G.mode === 'paused') resume();
   }
   if (k === 'r' && (G.mode === 'playing' || G.mode === 'paused')) startLevel(G.levelIndex);
-  // [CLAUDE] Dev tools: tuning panel and test wolves, in the sandbox or with ?dev.
+  // Dev tools: tuning panel and test wolves, in the sandbox or with ?dev.
   const dev = DEV || G.level?.kind === 'sandbox';
   if (k === 't' && G.mode === 'playing' && dev) tuner.toggle();
   if (k === 'w' && G.mode === 'playing' && dev) spawnWolf(0, {}, 1);
   if (k === ' ' && G.mode === 'playing') { e.preventDefault(); tryBark(); }
 });
 
-// ---------------------------------------------------------------- [CLAUDE] level setup
+// ---------------------------------------------------------------- level setup
 
 function startLevel(index) {
   const level = LIST[index];
@@ -137,7 +137,7 @@ function startLevel(index) {
   G.dog = new Dog(0, 0);
   G.world.scene.add(G.dog.model.root);
 
-  // [CLAUDE] Ground marker under the cursor.
+  // Ground marker under the cursor.
   G.marker = new THREE.Mesh(
     new THREE.RingGeometry(0.35, 0.5, 16).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.8, depthWrite: false }),
@@ -174,10 +174,10 @@ function spawnWolf(delay, opts = {}, spawnOffset = 5) {
   G.world.scene.add(w.model.root);
 }
 
-// [CLAUDE] Helpers the level rules (modes.js) use.
+// Helpers the level rules (modes.js) use.
 const api = {
   placeDog(x, z) { Object.assign(G.dog, { x, z, vx: 0, vz: 0, target: null }); },
-  // [CLAUDE] Spawn the level's flock (level.sheep counts) scattered in a rectangle, in `groups` loose clumps.
+  // Spawn the level's flock (level.sheep counts) scattered in a rectangle, in `groups` loose clumps.
   spawnFlock(rect, groups = 1) {
     const rand = G.rand;
     const list = [];
@@ -208,7 +208,7 @@ const api = {
     if (s.mark) s.mark.visible = false;
     G.lostCount++;
   },
-  // [CLAUDE] A pulsing "!" over a sheep that's straying (follow level).
+  // A pulsing "!" over a sheep that's straying (follow level).
   strayMark(s, on) {
     if (!s.mark) {
       s.mark = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.5, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: '#ff5a3c', fog: false }));
@@ -217,7 +217,7 @@ const api = {
     }
     s.mark.visible = on && Math.sin(G.clock * 12) > -0.3;
   },
-  // [CLAUDE] Glowing ring on the ground (tutorial targets).
+  // Glowing ring on the ground (tutorial targets).
   ring(x, z) {
     const m = new THREE.Mesh(
       new THREE.RingGeometry(1.0, 1.35, 24).rotateX(-Math.PI / 2),
@@ -230,7 +230,7 @@ const api = {
     return r;
   },
   removeRing(r) { G.world.scene.remove(r.mesh); },
-  // [CLAUDE] Translucent goal area with a bright border (level 1's meadow).
+  // Translucent goal area with a bright border (level 1's meadow).
   zone(rect) {
     const w = rect.maxX - rect.minX, d = rect.maxZ - rect.minZ;
     const fill = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2),
@@ -247,8 +247,8 @@ const api = {
   cardProgress: (t) => { const el = document.getElementById('tut-progress'); if (el) el.textContent = t; },
 };
 
-// ---------------------------------------------------------------- [CLAUDE] tutorial card
-// [CLAUDE] Little drawn control icons so the controls are shown, not just described.
+// ---------------------------------------------------------------- tutorial card
+// Little drawn control icons so the controls are shown, not just described.
 const ICONS = {
   mouse: `<svg viewBox="0 0 60 60" width="60" height="60"><rect x="18" y="8" width="24" height="38" rx="12" fill="none" stroke="#f4ead5" stroke-width="3"/><line x1="30" y1="8" x2="30" y2="22" stroke="#f4ead5" stroke-width="3"/><path d="M6 52 l10 -6 M54 52 l-10 -6 M30 58 v-8" stroke="#f2b86b" stroke-width="3" class="wiggle"/></svg>`,
   creep: `<svg viewBox="0 0 60 60" width="60" height="60"><rect x="18" y="8" width="24" height="38" rx="12" fill="none" stroke="#f4ead5" stroke-width="3"/><line x1="30" y1="8" x2="30" y2="22" stroke="#f4ead5" stroke-width="3"/><text x="30" y="58" fill="#f2b86b" font-size="11" text-anchor="middle" font-family="monospace">slow</text></svg>`,
@@ -265,7 +265,7 @@ function card(step, progress = '') {
   el.classList.remove('hidden');
 }
 
-// ---------------------------------------------------------------- [CLAUDE] barking
+// ---------------------------------------------------------------- barking
 
 function tryBark() {
   const dog = G.dog;
@@ -297,7 +297,7 @@ function barkRing(x, z) {
   G.effects.push({ mesh: m, t: 0, dur: 0.35, r: CONFIG.bark.radius });
 }
 
-// ---------------------------------------------------------------- [CLAUDE] shepherd speech bubble
+// ---------------------------------------------------------------- shepherd speech bubble
 
 function say(text, dur = 2.4) {
   G.bubble.text = text;
@@ -318,12 +318,12 @@ function updateBubble(dt) {
   b.style.top = ((1 - tmpV.y) / 2) * window.innerHeight + 'px';
 }
 
-// [CLAUDE] Run an audio call without letting an exception stop the game loop.
+// Run an audio call without letting an exception stop the game loop.
 function safeAudio(fn) {
   try { fn(); } catch (e) { console.error('[audio]', e); }
 }
 
-// ---------------------------------------------------------------- [CLAUDE] dynamic camera
+// ---------------------------------------------------------------- dynamic camera
 
 function updateCamera(dt) {
   const C = CONFIG.camera;
@@ -332,8 +332,8 @@ function updateCamera(dt) {
   if ((!C.dynamic && !trail) || !G.dog) {
     cx = camLook.x; cz = camLook.z; dist = camState.fixedDist;
   } else {
-    // [CLAUDE] Bounding box of the dog and every loose sheep. Wolves (and sheep they carry) are left out on
-    // [CLAUDE] purpose: the howl warns you, but you have to go find them.
+    // Bounding box of the dog and every loose sheep. Wolves (and sheep they carry) are left out on
+    // purpose: the howl is the warning, and the player has to find them.
     let minX = G.dog.x, maxX = G.dog.x, minZ = G.dog.z, maxZ = G.dog.z;
     const add = (x, z) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); };
     for (const s of G.flock) if (!s.lost && !s.penned && !s.carried) add(s.x, s.z);
@@ -343,8 +343,8 @@ function updateCamera(dt) {
     minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
     cx = (minX + maxX) / 2;
     cz = (minZ + maxZ) / 2;
-    // [CLAUDE] Distance needed to fit the box: width against the horizontal FOV, depth against the vertical
-    // [CLAUDE] FOV foreshortened by the view pitch.
+    // Distance needed to fit the box: width against the horizontal FOV, depth against the vertical
+    // FOV foreshortened by the view pitch.
     const vHalf = THREE.MathUtils.degToRad(camera.fov / 2);
     const hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
     const dW = (maxX - minX) / (2 * Math.tan(hHalf));
@@ -352,7 +352,7 @@ function updateCamera(dt) {
     dist = Math.max(dW, dD);
     if (G.dog.stalking) dist *= C.stalkZoom;
     dist = THREE.MathUtils.clamp(dist, C.minDist, Math.min(C.maxDist, camState.fixedDist));
-    // [CLAUDE] Don't waste the frame on space outside the field: keep the view's edges near the fence.
+    // Don't waste the frame on space outside the field: keep the view's edges near the fence.
     const B = G.world.bounds;
     const visW = dist * Math.tan(hHalf), visD = (dist * Math.tan(vHalf)) / Math.sin(CAM_PITCH);
     const slack = 3;
@@ -376,7 +376,7 @@ function updateCamera(dt) {
   G.world?.focus(camState.center.x, camState.center.z);
 }
 
-// ---------------------------------------------------------------- [CLAUDE] main update
+// ---------------------------------------------------------------- main update
 
 function update(dt) {
   const { world, dog, flock, wolves, level } = G;
@@ -405,12 +405,12 @@ function update(dt) {
   for (const w of wolves) {
     const was = w.state;
     w.update(dt, ctx);
-    // [CLAUDE] No spoken warning: the howl at spawn is the only cue, so the player has to look.
+    // No spoken warning: the howl at spawn is the only cue, so the player has to look.
     if (was === 'away' && w.state === 'stalk' && !w.opts.silent && CONFIG.music.wolfSting) safeAudio(() => audio.wolfSting());
     if (was !== 'carry' && w.state === 'carry') G.grabs++;
   }
 
-  // [CLAUDE] A standing shepherd turns to watch the dog (the follow level walks him itself).
+  // A standing shepherd turns to watch the dog (the follow level walks him itself).
   const sh = world.shepherd;
   if (!G.shepherdWalking) {
     const want = Math.atan2(dog.x - sh.root.position.x, dog.z - sh.root.position.z);
@@ -434,7 +434,7 @@ function update(dt) {
     return false;
   });
 
-  // [CLAUDE] Harp note per sheep newly penned (levels that are about the pen only).
+  // Harp note per sheep newly penned (levels that are about the pen only).
   const nPenned = flock.filter((s) => !s.lost && s.penned && !s.carried).length;
   if (level.kind === 'pen' || level.kind === 'tutorial' || level.kind === 'sandbox') {
     const fresh = nPenned - G.lastPenned;
@@ -465,7 +465,7 @@ function updateHud() {
   $('hud-barks').textContent = G.barks;
 }
 
-// ---------------------------------------------------------------- [CLAUDE] results and scoring
+// ---------------------------------------------------------------- results and scoring
 
 function bestStars(id) { return Number(localStorage.getItem(SAVE + 'stars.' + id) || 0); }
 
@@ -514,7 +514,7 @@ function starString(n) {
   return [0, 1, 2].map((i) => (i < n ? '★' : '<span class="off">★</span>')).join('');
 }
 
-// ---------------------------------------------------------------- [CLAUDE] menus
+// ---------------------------------------------------------------- menus
 
 function showPanel(html, dim = false) {
   overlay.innerHTML = `<div class="panel">${html}</div>`;
@@ -540,12 +540,12 @@ function showTitle() {
   tuner.hide();
   hud.classList.add('hidden');
   card(null);
-  // [CLAUDE] A calm backdrop for the menu: the farm in daylight, idling.
+  // A calm backdrop for the menu: the farm in daylight, idling.
   G.world = buildWorld(LEVELS[1]);
   G.flock = []; G.wolves = []; G.dog = null;
   camState.snap = true;
   updateCamera(0);
-  // [CLAUDE] The next level to play is highlighted; locked ones are greyed out.
+  // The next level to play is highlighted; locked ones are greyed out.
   const nextUp = Math.min(unlockedCount(), LEVELS.length) - 1;
   const items = LIST.map((l, i) => {
     const open = isUnlocked(i);
@@ -573,8 +573,8 @@ function pause() {
 }
 function resume() { hideOverlay(); G.mode = 'playing'; }
 
-// ---------------------------------------------------------------- [CLAUDE] model viewer (?viewer)
-// [CLAUDE] Shows every model on a 1 m grid with a +Z arrow, to check scale, facing and pivot on import.
+// ---------------------------------------------------------------- model viewer (?viewer)
+// Shows every model on a 1 m grid with a +Z arrow, to check scale, facing and pivot on import.
 
 function startViewer() {
   G.mode = 'viewer';
@@ -605,7 +605,7 @@ function startViewer() {
   G.viewer = { scene, models, anims: ['idle', 'walk', 'run', 'bark', 'graze'], ai: 0, at: 0 };
 }
 
-// ---------------------------------------------------------------- [CLAUDE] loop
+// ---------------------------------------------------------------- loop
 
 const tuner = buildTuner(CONFIG, () => G);
 let last = performance.now();
@@ -636,7 +636,7 @@ function frame(now) {
   if (G.world) post.render(G.world.scene, camera, G.clock);
 }
 
-// ---------------------------------------------------------------- [CLAUDE] boot
+// ---------------------------------------------------------------- boot
 
 async function boot() {
   resize();
@@ -649,7 +649,7 @@ async function boot() {
 
 boot();
 
-// [CLAUDE] Exposed for debugging and automated smoke tests.
+// Exposed for debugging and automated smoke tests.
 window.__game = { G, startLevel, tryBark, CONFIG, cam: camState, audio, LIST };
-// [CLAUDE] Advance the simulation one step without rendering (used by automated playtest bots).
+// Advance the simulation one step without rendering (for automated tests).
 window.__step = (dt) => { G.clock += dt; if (G.mode === 'playing') update(dt); };

@@ -46,7 +46,7 @@ Add `?dev` to the URL to unlock everything and get the **test field** sandbox, t
 
 ## Models
 
-The game ships with the code-built placeholder models. `.glb` loading is still there but off: add `?models` to the URL (or set `CONFIG.loadModels`) to look for files in `assets/models/` named as in [docs/ART_SPEC.md](docs/ART_SPEC.md).
+The models are built in code (`src/placeholders.js`). To use `.glb` files instead, put them in `assets/models/`, named as in `MODELS` in `src/config.js`, and add `?models` to the URL.
 
 ## Where things are
 
@@ -59,15 +59,9 @@ src/main.js               game loop, input, scoring, menus, model viewer
 src/agents.js             dog, sheep (boids), wolf
 src/world.js              field, fences, pen, props, lighting
 src/assets.js             glb loading, placeholder fallback, animation and gaits
-src/placeholders.js       primitive stand-in models
+src/placeholders.js       models built from primitives
 src/crt.js                low-res render target + CRT shader
-src/audio.js              music playback (loops, riffs, wolf sting, pen bells) + synthesized SFX
-assets/music/             music WAVs and their playback spec
+src/audio.js              music playback (loops, riffs, wolf sting, pen harp) + synthesized SFX
+assets/music/             music MP3s and their playback notes
 src/tuner.js              live tuning panel
-docs/PLAN.md              the one-week plan
-docs/ART_SPEC.md          model requirements
 ```
-
-## Publishing on GitHub Pages
-
-Once the repo is public: Settings → Pages → Source: "Deploy from a branch" → `main` / root. It's live at `https://dnich4.github.io/sheepdog-herding/` a minute later.

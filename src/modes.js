@@ -1,18 +1,18 @@
 import { CONFIG } from './config.js';
 
-// [CLAUDE] Level rules. Each kind has:
-// [CLAUDE]   setup(G, api)          place the flock, dog, wolves, goal markers
-// [CLAUDE]   update(G, api, dt)     per-frame goals; call api.win() / api.fail(reason)
-// [CLAUDE]   hud(G)                 { goal: [label, value], time: [label, seconds] }
-// [CLAUDE]   stars(G)               result rows [{ ok, label }] (omit for no stars)
-// [CLAUDE]   camPoints(G)           extra points the dynamic camera should keep in frame
-// [CLAUDE] api is built in main.js (spawn helpers, speech bubble, audio, markers, tutorial card).
+// Level rules. Each kind has:
+//   setup(G, api)          place the flock, dog, wolves, goal markers
+//   update(G, api, dt)     per-frame goals; call api.win() / api.fail(reason)
+//   hud(G)                 { goal: [label, value], time: [label, seconds] }
+//   stars(G)               result rows [{ ok, label }] (omit for no stars)
+//   camPoints(G)           extra points the dynamic camera should keep in frame
+// api is built in main.js (spawn helpers, speech bubble, audio, markers, tutorial card).
 
 const penned = (G) => G.flock.filter((s) => !s.lost && s.penned && !s.carried).length;
 const alive = (G) => G.flock.filter((s) => !s.lost);
 const smooth = (t) => t * t * (3 - 2 * t);
 
-// [CLAUDE] Shared win check with a short hold, so a sheep that pops in and straight out doesn't count.
+// Shared win check with a short hold, so a sheep that pops in and straight out doesn't count.
 function holdWin(G, ok, dt, api) {
   G.winHold = ok ? G.winHold + dt : 0;
   if (G.winHold > 0.6) api.win();
@@ -23,7 +23,7 @@ function penInterior() {
   return { minX: P.x - P.halfW + 1.2, maxX: P.x + P.halfW - 1.2, minZ: P.z - P.halfD + 1.2, maxZ: P.z + P.halfD - 1.4 };
 }
 
-// ---------------------------------------------------------------- [CLAUDE] tutorial
+// ---------------------------------------------------------------- tutorial
 
 const TUT_STEPS = [
   {
@@ -76,13 +76,13 @@ const tutorial = {
       holdWin(G, n === G.flock.length, dt, { win: () => next() });
     }
   },
-  // [CLAUDE] main.js tells the tutorial about barks that reach a sheep.
+  // main.js tells the tutorial about barks that reach a sheep.
   onBark(G, hitSheep) { if (G.tut.step === 1 && hitSheep) G.tut.barked = true; },
   hud(G) { return { goal: ['step', `${Math.min(G.tut.step + 1, TUT_STEPS.length)} / ${TUT_STEPS.length}`], time: ['time', G.elapsed] }; },
   camPoints(G) { return G.tut.step === 0 ? G.tut.rings.filter((r) => !r.done) : []; },
 };
 
-// ---------------------------------------------------------------- [CLAUDE] level 1: out of the pen
+// ---------------------------------------------------------------- level 1: out of the pen
 
 const PASTURE = { minX: -21, maxX: 21, minZ: 3, maxZ: 13.5 };
 const inRect = (r, x, z) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ;
@@ -117,12 +117,12 @@ const unpen = {
   camPoints() { return [{ x: 0, z: CONFIG.pen.z + CONFIG.pen.halfD }]; },
 };
 
-// ---------------------------------------------------------------- [CLAUDE] level 2: follow the shepherd
+// ---------------------------------------------------------------- level 2: follow the shepherd
 
 const follow = {
   setup(G, api) {
     const path = G.world.path;
-    // [CLAUDE] Precompute distance along the path for smooth walking.
+    // Precompute distance along the path for smooth walking.
     let acc = 0;
     G.walk = { path, cum: [0], d: 0, started: false, done: false, endWait: 0, howled: false, night: false };
     for (let i = 1; i < path.length; i++) { acc += Math.hypot(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z); G.walk.cum.push(acc); }
@@ -140,7 +140,7 @@ const follow = {
   },
   update(G, api, dt) {
     const W = G.walk, L = G.level, sh = G.world.shepherd;
-    // [CLAUDE] Shepherd walks the path at a steady pace. He does not wait.
+    // Shepherd walks the path at a steady pace. He does not wait.
     if (W.started && !W.done) {
       W.d = Math.min(W.len, W.d + W.speed * dt);
       let i = 1;
@@ -158,12 +158,12 @@ const follow = {
     sh.update(dt, W.started && !W.done ? W.speed : 0);
     G.sheepFollow.x = W.x; G.sheepFollow.z = W.z;
 
-    // [CLAUDE] Day fades to night over the walk; the music follows.
+    // Day fades to night over the walk; the music follows.
     const k = smooth(Math.min(1, G.elapsed / (L.walkTime * L.nightAt)));
     G.world.setDaylight(k);
     if (!W.night && k > 0.6) { W.night = true; api.audio.setMood('night'); }
 
-    // [CLAUDE] Sheep that drift too far from the shepherd for too long are left behind.
+    // Sheep that drift too far from the shepherd for too long are left behind.
     let withHim = 0;
     for (const s of G.flock) {
       if (s.lost || s.carried) continue;
@@ -180,7 +180,7 @@ const follow = {
     if (W.done) {
       W.endWait += dt;
       if (W.endWait > 1.5) {
-        // [CLAUDE] Arrival: whoever isn't with him now is left behind.
+        // Arrival: whoever isn't with him now is left behind.
         for (const s of G.flock) if (!s.lost && Math.hypot(s.x - W.x, s.z - W.z) > L.groupRadius * 1.3) api.loseSheep(s);
         const safe = alive(G).length;
         if (safe >= L.minSafe) api.win(); else api.fail(`only ${safe} sheep made it`);
@@ -200,7 +200,7 @@ const follow = {
   camPoints(G) { return [{ x: G.walk.x, z: G.walk.z }]; },
 };
 
-// ---------------------------------------------------------------- [CLAUDE] level 3: into the pen
+// ---------------------------------------------------------------- level 3: into the pen
 
 const pen = {
   setup(G, api) {
@@ -230,9 +230,9 @@ const pen = {
   },
 };
 
-// ---------------------------------------------------------------- [CLAUDE] level 4: night watch
+// ---------------------------------------------------------------- level 4: night watch
 
-// [CLAUDE] Night watch: after his warning the shepherd says goodnight and walks off the field, leaving the dog alone.
+// Night watch: after his warning the shepherd says goodnight and walks off the field, leaving the dog alone.
 function shepherdLeaves(G, api, dt) {
   const E = G.exit, sh = G.world.shepherd;
   if (E.gone) return;
@@ -245,7 +245,7 @@ function shepherdLeaves(G, api, dt) {
     sh.setBase('walk');
   }
   if (!E.walking) return;
-  // [CLAUDE] Head east along the front of the pen, drifting a little south to clear the fence.
+  // Head east along the front of the pen, drifting a little south to clear the fence.
   const p = sh.root.position, v = 1.6;
   const dirX = 0.96, dirZ = 0.28;
   p.x += dirX * v * dt; p.z += dirZ * v * dt;
@@ -267,13 +267,13 @@ const watch = {
   update(G, api, dt) {
     const L = G.level;
     shepherdLeaves(G, api, dt);
-    // [CLAUDE] Dawn creeps in over the last 10 seconds.
+    // Dawn creeps in over the last 10 seconds.
     const left = L.time - G.elapsed;
     G.world.setDaylight(left > 10 ? 1 : 0.55 + 0.45 * smooth(Math.max(0, left) / 10));
     if (G.lostCount > L.maxLost) { api.fail('the wolves took too many sheep'); return; }
     if (left <= 0) {
-      // [CLAUDE] Overtime: if a wolf has a sheep in its mouth at dawn, play on until no wolf is carrying one
-      // [CLAUDE] (rescued or carried off). Wolves already on the field can still grab; no new wolves come.
+      // Overtime: if a wolf has a sheep in its mouth at dawn, play on until no wolf is carrying one
+      // (rescued or carried off). Wolves already on the field can still grab; no new wolves come.
       const carrying = G.flock.some((s) => s.carried && !s.lost);
       if (carrying) {
         if (!G.overtime) {
@@ -303,7 +303,7 @@ const watch = {
   camPoints() { const P = CONFIG.pen; return [{ x: P.x, z: P.z }]; },
 };
 
-// ---------------------------------------------------------------- [CLAUDE] sandbox (dev only)
+// ---------------------------------------------------------------- sandbox (dev only)
 
 const sandbox = {
   setup(G, api) {

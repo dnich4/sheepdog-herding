@@ -1,8 +1,8 @@
-// [CLAUDE] Level list, in play order. Finishing one unlocks the next (saved in localStorage).
-// [CLAUDE] kind: which rules run the level (see modes.js). map: 'farm' (field + pen) or 'trail' (long walk).
-// [CLAUDE] daylight: 0 day, 0.5 dusk, 1 night (the follow level animates it).
-// [CLAUDE] sheep: how many of each personality. obstacles: bushes/rocks scattered with a fixed seed.
-// [CLAUDE] time: seconds allowed (0 = none). par*: thresholds for the stars.
+// Level list, in play order. Finishing one unlocks the next (saved in localStorage).
+// kind: which rules run the level (see modes.js). map: 'farm' (field + pen) or 'trail' (long walk).
+// daylight: 0 day, 0.5 dusk, 1 night (the follow level animates it).
+// sheep: how many of each personality. obstacles: bushes/rocks scattered with a fixed seed.
+// time: seconds allowed (0 = none). par*: thresholds for the stars.
 
 export const LEVELS = [
   {
@@ -37,13 +37,13 @@ export const LEVELS = [
     daylight: 0,
     sheep: { normal: 7, flighty: 1 },
     obstacles: { bushes: 10, rocks: 6 },
-    walkTime: 90,        // [CLAUDE] seconds for the shepherd to walk the whole trail
-    nightAt: 0.8,        // [CLAUDE] fraction of the walk by which it's fully night
-    wolvesAt: [56, 68],  // [CLAUDE] when each wolf arrives
-    groupRadius: 13,     // [CLAUDE] sheep within this of the shepherd count as "with him"
-    strayRadius: 26,     // [CLAUDE] farther than this...
-    strayTime: 6,        // [CLAUDE] ...for this long, and the sheep is left behind (lost)
-    follow: 1.1,         // [CLAUDE] how strongly sheep trail the shepherd on their own
+    walkTime: 90,        // seconds for the shepherd to walk the whole trail
+    nightAt: 0.8,        // fraction of the walk by which it's fully night
+    wolvesAt: [56, 68],  // when each wolf arrives
+    groupRadius: 13,     // sheep within this of the shepherd count as "with him"
+    strayRadius: 26,     // farther than this...
+    strayTime: 6,        // ...for this long, and the sheep is left behind (lost)
+    follow: 1.1,         // how strongly sheep trail the shepherd on their own
     minSafe: 5,
     parBarks: 6,
     seed: 23,
@@ -55,7 +55,7 @@ export const LEVELS = [
     map: 'farm',
     daylight: 1,
     sheep: { normal: 6, flighty: 2, stubborn: 2 },
-    // [CLAUDE] One wolf arrives (with a howl) this many seconds in and comes back if driven off.
+    // One wolf arrives (with a howl) this many seconds in and comes back if driven off.
     wolvesAt: [25],
     obstacles: { bushes: 6, rocks: 4 },
     time: 150,
@@ -72,17 +72,17 @@ export const LEVELS = [
     wolvesJumpPen: true,
     sheep: { normal: 7, flighty: 1 },
     obstacles: { bushes: 5, rocks: 3 },
-    time: 45,            // [CLAUDE] seconds until dawn
-    // [CLAUDE] Wolf arrival times, each announced by a howl. Each wolf comes once; driven off, it stays gone.
-    // [CLAUDE] The last one arrives with ~12 s left, enough to reach the pen and grab a sheep.
+    time: 45,            // seconds until dawn
+    // Wolf arrival times, each announced by a howl. Each wolf comes once; driven off, it stays gone.
+    // The last one arrives with ~12 s left, enough to reach the pen and grab a sheep.
     wolvesAt: [10, 14, 17, 21, 24, 27, 30, 33],
-    maxLost: 3,          // [CLAUDE] losing more than this many fails the night
+    maxLost: 3,          // losing more than this many fails the night
     parBarks: 12,
     seed: 41,
   },
 ];
 
-// [CLAUDE] Developer sandbox, listed only with ?dev in the URL.
+// Developer sandbox, listed only with ?dev in the URL.
 export const SANDBOX = {
   id: 'sandbox',
   name: 'test field',

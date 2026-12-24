@@ -4,11 +4,11 @@ import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js';
 import { MODELS, GAITS, CONFIG } from './config.js';
 import { PLACEHOLDERS } from './placeholders.js';
 
-// [CLAUDE] Loaded glTF data per model key. null = file missing, use placeholder.
+// Loaded glTF data per model key. null = file missing, use placeholder.
 const loaded = {};
 
-// [CLAUDE] Try every .glb in the manifest. Missing files are fine: they fall back to placeholders.
-// [CLAUDE] With CONFIG.loadModels off (the shipped game uses the placeholders), nothing is fetched.
+// Try every .glb in the manifest. Missing files are fine: they fall back to placeholders.
+// With CONFIG.loadModels off (the shipped game uses the placeholders), nothing is fetched.
 export async function loadAssets() {
   const loader = new GLTFLoader();
   const keys = Object.keys(MODELS);
@@ -39,8 +39,8 @@ function sourceFor(key) {
   return 'placeholder';
 }
 
-// [CLAUDE] Clip name aliases. Your clip names are matched case-insensitively against these lists, in order.
-// [CLAUDE] If none match, the code falls back to a small procedural bob so the model still feels alive.
+// Clip name aliases. Your clip names are matched case-insensitively against these lists, in order.
+// If none match, the code falls back to a small procedural bob so the model still feels alive.
 const CLIP_ALIASES = {
   idle: ['idle'],
   walk: ['walk'],
@@ -58,11 +58,11 @@ const CLIP_ALIASES = {
   spooked: ['spooked', 'run'],
 };
 
-// [CLAUDE] One-shot clips play once, then return to whatever looping anim the game wants.
+// One-shot clips play once, then return to whatever looping anim the game wants.
 const ONE_SHOTS = new Set(['bark', 'whistle', 'cheer']);
 
-// [CLAUDE] A spawned model instance. `root` is what the game moves and rotates.
-// [CLAUDE] Inside it, `pivot` applies the manifest's scale/rotation/offset, then the art itself.
+// A spawned model instance. `root` is what the game moves and rotates.
+// Inside it, `pivot` applies the manifest's scale/rotation/offset, then the art itself.
 export class Model {
   constructor(key) {
     const def = MODELS[key];
@@ -98,7 +98,7 @@ export class Model {
     this.head = this.art.getObjectByName('head');
     this.tail = this.art.getObjectByName('tail');
     this.headBaseRotX = this.head ? this.head.rotation.x : 0;
-    // [CLAUDE] Unrigged models: objects named leg_fl, leg_fr, leg_bl, leg_br (pivot at the hip) swing in code.
+    // Unrigged models: objects named leg_fl, leg_fr, leg_bl, leg_br (pivot at the hip) swing in code.
     this.legs = [];
     this.art.traverse((o) => {
       const m = /^leg_?([fb])([lr])/i.exec(o.name);
@@ -135,15 +135,15 @@ export class Model {
     this.currentAction = action;
   }
 
-  // [CLAUDE] Set the looping animation (idle/walk/run/graze/stalk/carry).
+  // Set the looping animation (idle/walk/run/graze/stalk/carry).
   setBase(name) {
     if (this.base === name) return;
     this.base = name;
     if (!this.oneShot) this._fadeTo(name);
   }
 
-  // [CLAUDE] Pick a gait from ground speed (see GAITS in config.js), with hysteresis,
-  // [CLAUDE] phase-matched crossfades, and playback rate = speed / stride length so feet don't slide.
+  // Pick a gait from ground speed (see GAITS in config.js), with hysteresis,
+  // phase-matched crossfades, and playback rate = speed / stride length so feet don't slide.
   setGait(speed, stalking = false) {
     if (stalking && (!this.mixer || this.clips.stalk)) {
       const prev = this.currentAction;
@@ -158,7 +158,7 @@ export class Model {
     }
     let gaits = GAITS[this.key];
     if (!gaits) { this.setBase(speed < 0.4 ? 'idle' : speed < 5 ? 'walk' : 'run'); return; }
-    // [CLAUDE] With real clips, only use gaits the file actually has (idle always stays as the floor).
+    // With real clips, only use gaits the file actually has (idle always stays as the floor).
     if (this.mixer) {
       if (!this._gaits) this._gaits = gaits.filter((g, i) => i === 0 || this.clips[g.name]);
       gaits = this._gaits;
@@ -173,7 +173,7 @@ export class Model {
       const prev = this.currentAction;
       const phase = prev ? (prev.time / prev.getClip().duration) % 1 : 0;
       this.setBase(g.name);
-      // [CLAUDE] Every stride clip starts at left hind contact, so carrying the phase over keeps feet in step.
+      // Every stride clip starts at left hind contact, so carrying the phase over keeps feet in step.
       if (prev && this.currentAction && this.currentAction !== prev && g.stride) {
         this.currentAction.time = phase * this.currentAction.getClip().duration;
       }
@@ -185,7 +185,7 @@ export class Model {
     }
   }
 
-  // [CLAUDE] Play a one-shot (bark/whistle/cheer). `dur` is used when there is no clip.
+  // Play a one-shot (bark/whistle/cheer). `dur` is used when there is no clip.
   trigger(name, dur = 0.4) {
     this.oneShot = name;
     this.oneShotTime = dur;
@@ -198,7 +198,7 @@ export class Model {
     this._fadeTo(this.base);
   }
 
-  // [CLAUDE] speed is the current ground speed in m/s, used to pace procedural motion.
+  // speed is the current ground speed in m/s, used to pace procedural motion.
   update(dt, speed = 0) {
     this.t += dt;
     if (this.mixer) this.mixer.update(dt);
@@ -215,7 +215,7 @@ export class Model {
     this._procedural(anim, speed);
   }
 
-  // [CLAUDE] Fallback motion for placeholders or models without the needed clip.
+  // Fallback motion for placeholders or models without the needed clip.
   _procedural(anim, speed) {
     const t = this.t;
     let bob = 0, roll = 0, pitch = 0, headPitch = 0, tailYaw = 0, squash = 1, legAmp = 0, legF = 0;

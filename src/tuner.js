@@ -1,6 +1,6 @@
-// [CLAUDE] Live tuning panel ([t] in a level). Sliders edit CONFIG directly so you can feel changes instantly.
-// [CLAUDE] "copy values" puts the current numbers on the clipboard to paste back into config.js.
-// [CLAUDE] Note: personality overrides in CONFIG.personalities still win over these base sheep values.
+// Live tuning panel ([t] in a level). Sliders edit CONFIG directly so you can feel changes instantly.
+// "copy values" puts the current numbers on the clipboard to paste back into config.js.
+// Note: personality overrides in CONFIG.personalities still win over these base sheep values.
 
 const SLIDERS = [
   ['music', 'harpLowpass', 300, 8000, 50, 'harp tone (Hz)'],
@@ -40,7 +40,7 @@ const SLIDERS = [
 ];
 
 export function buildTuner(CONFIG, getGame) {
-  // [CLAUDE] Skip any slider whose setting is missing (e.g. a stale cached config.js) instead of crashing.
+  // Skip any slider whose setting is missing (e.g. a stale cached config.js) instead of crashing.
   const SL = SLIDERS.filter(([grp, key]) => CONFIG[grp] && CONFIG[grp][key] !== undefined);
   const el = document.createElement('div');
   el.id = 'tuner';
@@ -53,7 +53,7 @@ export function buildTuner(CONFIG, getGame) {
     `<button id="tuner-cam"></button> <button id="tuner-copy">copy values</button> <button id="tuner-wolf">spawn wolf</button>`;
   document.body.appendChild(el);
 
-  // [CLAUDE] Keep clicks on the panel from also barking.
+  // Keep clicks on the panel from also barking.
   el.addEventListener('pointerdown', (e) => e.stopPropagation());
 
   el.querySelectorAll('input').forEach((inp) => {
@@ -85,6 +85,6 @@ export function buildTuner(CONFIG, getGame) {
     toggle() { el.classList.toggle('hidden'); },
     sync: syncCam,
     hide() { el.classList.add('hidden'); },
-    onRebuild() { /* [CLAUDE] values persist across restarts on purpose */ },
+    onRebuild() { /* values persist across restarts on purpose */ },
   };
 }

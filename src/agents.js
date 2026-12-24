@@ -1,14 +1,14 @@
 import { CONFIG } from './config.js';
 import { Model } from './assets.js';
 
-// [CLAUDE] Agents keep their own x/z/vx/vz and copy them into the model each frame.
-// [CLAUDE] Movement is plain 2D on the ground plane, which keeps the flocking math simple.
+// Agents keep their own x/z/vx/vz and copy them into the model each frame.
+// Movement is plain 2D on the ground plane, which keeps the flocking math simple.
 
 const TAU = Math.PI * 2;
 
-// [CLAUDE] Push a circle out of fence segments and round obstacles, and cancel velocity into the wall.
-// [CLAUDE] isWolf: wolves slip through the perimeter fence, but a wolf-only bar across the gate keeps them out of the pen
-// [CLAUDE] (unless the level lets wolves hop the pen fence, as in the night watch).
+// Push a circle out of fence segments and round obstacles, and cancel velocity into the wall.
+// isWolf: wolves slip through the perimeter fence, but a wolf-only bar across the gate keeps them out of the pen
+// (unless the level lets wolves hop the pen fence, as in the night watch).
 export function collide(a, r, world, isWolf = false) {
   for (const s of world.segments) {
     if (isWolf ? s.perimeter || (s.pen && world.wolvesJumpPen) : s.wolfOnly) continue;
@@ -34,7 +34,7 @@ function pushOut(a, cx, cz, r) {
   if (vn < 0) { a.vx -= vn * dx; a.vz -= vn * dz; }
 }
 
-// [CLAUDE] Smoothly turn a model to face its velocity.
+// Smoothly turn a model to face its velocity.
 function face(agent, dt, rate = 10) {
   const sp = Math.hypot(agent.vx, agent.vz);
   if (sp < 0.2) return;
@@ -44,7 +44,7 @@ function face(agent, dt, rate = 10) {
   agent.yaw += d * Math.min(1, dt * rate);
 }
 
-// [CLAUDE] Does the segment (ax,az)-(bx,bz) pass through the axis-aligned box? (Liang-Barsky clip)
+// Does the segment (ax,az)-(bx,bz) pass through the axis-aligned box? (Liang-Barsky clip)
 function segHitsBox(ax, az, bx, bz, b) {
   let t0 = 0, t1 = 1;
   const dx = bx - ax, dz = bz - az;
@@ -92,7 +92,7 @@ export class Dog {
 
     face(this, dt, 12);
     const sp = Math.hypot(this.vx, this.vz);
-    // [CLAUDE] Auto-stalk: slow and close to an unpenned sheep.
+    // Auto-stalk: slow and close to an unpenned sheep.
     const nearSheep = flock.some((s) => !s.lost && !s.penned && Math.hypot(s.x - this.x, s.z - this.z) < C.stalkRange);
     this.stalking = sp < C.stalkSpeed && sp > 0.1 && nearSheep && !this.model.oneShot;
     this.model.setGait(sp, this.stalking);
@@ -118,9 +118,9 @@ export class Sheep {
     this.x = x; this.z = z; this.vx = 0; this.vz = 0;
     this.yaw = rand() * TAU;
     this.spook = 0;
-    this.wary = 0;          // [CLAUDE] 0..1, built up by barks, fades slowly (see CONFIG.wary)
-    this.lost = false;      // [CLAUDE] taken off the field by a wolf
-    this.carried = null;    // [CLAUDE] the wolf currently carrying this sheep
+    this.wary = 0;          // 0..1, built up by barks, fades slowly (see CONFIG.wary)
+    this.lost = false;      // taken off the field by a wolf
+    this.carried = null;    // the wolf currently carrying this sheep
     this.penned = false;
     this.rand = rand;
     this.wanderAngle = rand() * TAU;
@@ -129,13 +129,13 @@ export class Sheep {
     this.baaTimer = 4 + rand() * 20;
   }
 
-  // [CLAUDE] Merge base sheep config with this sheep's personality overrides.
+  // Merge base sheep config with this sheep's personality overrides.
   get cfg() {
     if (!this._cfg) this._cfg = { ...CONFIG.sheep, spookMul: 1, waryMul: 1, ...CONFIG.personalities[this.personality] };
     return this._cfg;
   }
 
-  // [CLAUDE] Called by the tuning panel so slider changes reach every sheep.
+  // Called by the tuning panel so slider changes reach every sheep.
   refreshConfig() { this._cfg = null; }
 
   spookFrom(sx, sz, strength, scatterDeg) {
@@ -169,7 +169,7 @@ export class Sheep {
     const W = CONFIG.wary, wary = this.wary;
     let ax = 0, az = 0;
 
-    // [CLAUDE] Boids: gather neighbor center, average heading, and separation.
+    // Boids: gather neighbor center, average heading, and separation.
     let n = 0, cx = 0, cz = 0, avx = 0, avz = 0, sx = 0, sz = 0;
     const nd2 = C.neighborDist * C.neighborDist;
     for (const o of flock) {
@@ -184,7 +184,7 @@ export class Sheep {
       }
     }
 
-    // [CLAUDE] Fear: only matters inside the flee radius, ramps up quadratically as the dog closes in.
+    // Fear: only matters inside the flee radius, ramps up quadratically as the dog closes in.
     let fear = 0;
     {
       const dx = this.x - dog.x, dz = this.z - dog.z;
@@ -211,7 +211,7 @@ export class Sheep {
     }
     if (fear > 0) this.grazing = false;
 
-    // [CLAUDE] Spooked sheep mostly ignore the flock (that is the scatter cost of barking).
+    // Spooked sheep mostly ignore the flock (that is the scatter cost of barking).
     const cohMul = spooked ? 0.15 : fear > 0 ? 0.7 : 1;
     if (n > 0) {
       ax += (cx / n - this.x) * C.wCoh * cohMul;
@@ -223,7 +223,7 @@ export class Sheep {
     ax += sx * C.wSep;
     az += sz * C.wSep;
 
-    // [CLAUDE] Calm behaviour: graze in place, sometimes amble a few steps.
+    // Calm behaviour: graze in place, sometimes amble a few steps.
     if (fear === 0 && !spooked) {
       this.wanderTimer -= dt;
       if (this.wanderTimer <= 0) {
@@ -237,7 +237,7 @@ export class Sheep {
       }
     }
 
-    // [CLAUDE] Walking with the shepherd: sheep drift after him when they fall behind, and give him room up close.
+    // Walking with the shepherd: sheep drift after him when they fall behind, and give him room up close.
     if (shepherd) {
       const dx = shepherd.x - this.x, dz = shepherd.z - this.z;
       const d = Math.hypot(dx, dz) || 1e-3;
@@ -248,7 +248,7 @@ export class Sheep {
       if (d < 1.8) { ax -= (dx / d) * (1.8 - d) * 12; az -= (dz / d) * (1.8 - d) * 12; }
     }
 
-    // [CLAUDE] Inside the pen: settle down and drift toward the middle so they stay in.
+    // Inside the pen: settle down and drift toward the middle so they stay in.
     const inPen = world.inPen(this.x, this.z, 0.2);
     if (inPen && !spooked && world.penAttract) {
       const p = world.pen;
@@ -256,7 +256,7 @@ export class Sheep {
       az += ((p.minZ + p.maxZ) / 2 - this.z) * 0.35;
     }
 
-    // [CLAUDE] Soft push away from the field edge so sheep do not pile into the perimeter fence.
+    // Soft push away from the field edge so sheep do not pile into the perimeter fence.
     const B = world.bounds;
     const m = C.edgeMargin;
     if (this.x > B.maxX - m) ax -= (this.x - (B.maxX - m)) * 3;
@@ -270,10 +270,10 @@ export class Sheep {
     const damp = Math.exp(-drag * dt);
     this.vx *= damp; this.vz *= damp;
 
-    // [CLAUDE] Speed cap scales with fear: calm sheep amble, scared sheep run.
+    // Speed cap scales with fear: calm sheep amble, scared sheep run.
     let cap = spooked ? C.spookedSpeed : C.grazeSpeed + (C.maxSpeed - C.grazeSpeed) * Math.min(1, fear * 1.4);
     cap *= 1 + W.speedBoost * wary;
-    // [CLAUDE] A stalking dog moves sheep at a calm walk instead of a run.
+    // A stalking dog moves sheep at a calm walk instead of a run.
     if (dog.stalking && !spooked) cap = Math.max(C.grazeSpeed, cap * CONFIG.dog.stalkCalm);
     const sp = Math.hypot(this.vx, this.vz);
     if (sp > cap) { this.vx *= cap / sp; this.vz *= cap / sp; }
@@ -286,7 +286,7 @@ export class Sheep {
     this.wary = Math.max(0, this.wary - W.decay * dt);
     this.penned = world.inPen(this.x, this.z);
 
-    // [CLAUDE] Occasional baa, more likely when scared.
+    // Occasional baa, more likely when scared.
     this.baaTimer -= dt * (1 + fear * 4);
     if (this.baaTimer <= 0) { this.baaTimer = 8 + this.rand() * 25; audio?.baa(this.personality); }
 
@@ -298,11 +298,11 @@ export class Sheep {
   }
 }
 
-// [CLAUDE] Wolf states: away (off field, waiting) -> stalk -> chase -> carry (has a sheep) / flee (driven off) -> away.
+// Wolf states: away (off field, waiting) -> stalk -> chase -> carry (has a sheep) / flee (driven off) -> away.
 export class Wolf {
-  // [CLAUDE] spawnOffset: how far outside the fence it appears (manual test spawns use 1 m so you see it at once).
-  // [CLAUDE] opts.silent: no howl on arrival. opts.once: doesn't come back after leaving.
-  // [CLAUDE] opts.respawn: seconds before it returns (default CONFIG.wolf.respawn).
+  // spawnOffset: how far outside the fence it appears (manual test spawns use 1 m so you see it at once).
+  // opts.silent: no howl on arrival. opts.once: doesn't come back after leaving.
+  // opts.respawn: seconds before it returns (default CONFIG.wolf.respawn).
   constructor(delay, rand = Math.random, spawnOffset = 5, opts = {}) {
     this.spawnOffset = spawnOffset;
     this.opts = opts;
@@ -316,7 +316,7 @@ export class Wolf {
     this.active = false;
   }
 
-  // [CLAUDE] Penned sheep are safe, except on levels where wolves hop the pen fence.
+  // Penned sheep are safe, except on levels where wolves hop the pen fence.
   _isPrey(s, world) {
     return !s.lost && !s.carried && (!s.penned || world.wolvesJumpPen);
   }
@@ -324,7 +324,7 @@ export class Wolf {
   scare(sheepList) {
     if (this.state === 'away' || this.state === 'flee') return false;
     if (this.prey && this.state === 'carry') {
-      // [CLAUDE] Rescued: the sheep drops and bolts.
+      // Rescued: the sheep drops and bolts.
       const s = this.prey;
       s.carried = null;
       s.spook = 2.5;
@@ -356,19 +356,19 @@ export class Wolf {
     this.timer = this.opts.once ? Infinity : (this.opts.respawn ?? CONFIG.wolf.respawn);
   }
 
-  // [CLAUDE] If the straight line to the target crosses the pen, take the shortest path around it:
-  // [CLAUDE] a tiny visibility graph of start, the pen's 4 outer corners and the target, then head for
-  // [CLAUDE] the first waypoint. (A greedy "nearest corner" pick could flip-flop between two corners.)
+  // If the straight line to the target crosses the pen, take the shortest path around it:
+  // a tiny visibility graph of start, the pen's 4 outer corners and the target, then head for
+  // the first waypoint. (A greedy "nearest corner" pick could flip-flop between two corners.)
   _route(tx, tz, world) {
     const p = world.pen;
     if (!p || world.wolvesJumpPen) return { x: tx, z: tz };
-    // [CLAUDE] Margin a bit under the wolf/sheep radius (0.55): neither can stand inside this box,
-    // [CLAUDE] so a sheep pressed against the pen is still a reachable target.
+    // Margin a bit under the wolf/sheep radius (0.55): neither can stand inside this box,
+    // so a sheep pressed against the pen is still a reachable target.
     const m = 0.5;
     const box = { minX: p.minX - m, maxX: p.maxX + m, minZ: p.minZ - m, maxZ: p.maxZ + m };
     if (!segHitsBox(this.x, this.z, tx, tz, box)) { this._side = 0; return { x: tx, z: tz }; }
-    // [CLAUDE] Hugging the pen (inside the margin): step straight out from the nearest side first,
-    // [CLAUDE] so the wolf never grinds along the fence.
+    // Hugging the pen (inside the margin): step straight out from the nearest side first,
+    // so the wolf never grinds along the fence.
     const inX = this.x > box.minX && this.x < box.maxX, inZ = this.z > box.minZ && this.z < box.maxZ;
     if (inX && inZ) {
       const out = [
@@ -394,8 +394,8 @@ export class Wolf {
       for (let v = 0; v < N; v++) {
         if (done[v] || segHitsBox(nodes[u].x, nodes[u].z, nodes[v].x, nodes[v].z, box)) continue;
         let d = dist[u] + Math.hypot(nodes[v].x - nodes[u].x, nodes[v].z - nodes[u].z);
-        // [CLAUDE] Commitment: once going round one way, switching costs extra, so a target that slides
-        // [CLAUDE] along the far side (a fleeing sheep) doesn't make the wolf dither between two corners.
+        // Commitment: once going round one way, switching costs extra, so a target that slides
+        // along the far side (a fleeing sheep) doesn't make the wolf dither between two corners.
         if (u === 0 && v >= 1 && v <= 4 && this._side && this._side !== v) d += 6;
         if (d < dist[v]) { dist[v] = d; prev[v] = u; }
       }
@@ -404,7 +404,7 @@ export class Wolf {
     let v = N - 1;
     while (prev[v] !== 0) v = prev[v];
     this._side = v;
-    // [CLAUDE] Already standing on that corner: aim past it at the following waypoint.
+    // Already standing on that corner: aim past it at the following waypoint.
     if (Math.hypot(nodes[v].x - this.x, nodes[v].z - this.z) < 0.4) {
       let w = N - 1;
       while (prev[w] !== v && prev[w] >= 0) w = prev[w];
@@ -436,7 +436,7 @@ export class Wolf {
       this.model.root.visible = false;
       this.timer -= dt;
       if (this.timer <= 0 && flock.some((s) => this._isPrey(s, world))) {
-        // [CLAUDE] Enter from the side or back edge farthest from the dog, level with the flock.
+        // Enter from the side or back edge farthest from the dog, level with the flock.
         const B = world.bounds;
         const live = flock.filter((s) => !s.lost);
         const fz = live.reduce((a, s) => a + s.z, 0) / (live.length || 1);
@@ -451,7 +451,7 @@ export class Wolf {
         this.vx = this.vz = 0;
         this.state = 'stalk';
         this.active = true;
-        // [CLAUDE] Move the model before showing it, or it flashes at its old spot (0,0) for a frame.
+        // Move the model before showing it, or it flashes at its old spot (0,0) for a frame.
         this.yaw = Math.atan2(-this.x, -this.z);
         sync(this);
         this.model.root.visible = true;
@@ -460,7 +460,7 @@ export class Wolf {
       return;
     }
 
-    // [CLAUDE] The dog getting right up close drives the wolf off without a bark.
+    // The dog getting right up close drives the wolf off without a bark.
     if (this.state !== 'flee' && Math.hypot(dog.x - this.x, dog.z - this.z) < CONFIG.dog.wolfScareDist) {
       this.scare(flock);
     }
@@ -470,7 +470,7 @@ export class Wolf {
         let best = null, bd = Infinity;
         for (const s of flock) {
           if (!this._isPrey(s, world)) continue;
-          // [CLAUDE] Prefer stragglers: sheep far from the dog score better.
+          // Prefer stragglers: sheep far from the dog score better.
           const d = Math.hypot(s.x - this.x, s.z - this.z) - Math.hypot(s.x - dog.x, s.z - dog.z) * 0.5;
           if (d < bd) { bd = d; best = s; }
         }
@@ -505,7 +505,7 @@ export class Wolf {
       if (this._outside(world)) this._leave();
     }
 
-    // [CLAUDE] Wolves slip through the perimeter fence but not the pen or its gate.
+    // Wolves slip through the perimeter fence but not the pen or its gate.
     collide(this, W.radius, world, true);
     face(this, dt, 8);
     const sp = Math.hypot(this.vx, this.vz);
