@@ -34,7 +34,7 @@ Move slowly near sheep and the dog drops into a stalk, which moves the flock at 
 
 ## Levels
 
-- **tutorial**: shows each control with an icon and waits until you do it: visit three rings, stalk for two seconds, bark at a sheep, pen three sheep.
+- **tutorial**: shows each control with an icon and waits until you do it: visit three rings, bark at a sheep, pen three sheep.
 - **1 · morning: out to pasture**: get the flock out of the pen and into the glowing pasture.
 - **2 · the long walk**: the shepherd walks a 90 second trail and won't wait. Keep the flock with him while day turns to night. A howl warns that wolves are coming near the end. A sheep left too far behind for too long is lost.
 - **3 · evening: bring them home**: pen a mixed flock at dusk.

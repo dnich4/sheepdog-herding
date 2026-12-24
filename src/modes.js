@@ -32,11 +32,6 @@ const TUT_STEPS = [
     text: 'the dog runs to your mouse.<br>visit the three glowing rings.',
   },
   {
-    icon: 'creep',
-    title: 'creep',
-    text: 'move <b>slowly</b> near a sheep and the dog crouches.<br>creeping moves sheep gently. creep for a moment.',
-  },
-  {
     icon: 'click',
     title: 'bark',
     text: '<b>click</b> or press <b>space</b> near a sheep to bark.<br>it shoves hard, but leaves them jumpy for a while.',
@@ -52,7 +47,7 @@ const tutorial = {
   setup(G, api) {
     api.placeDog(-12, 9);
     api.spawnFlock({ minX: 6, maxX: 12, minZ: 2, maxZ: 7 });
-    G.tut = { step: 0, rings: [], creep: 0, barked: false };
+    G.tut = { step: 0, rings: [], barked: false };
     const spots = [[-17, 11], [-6, 12], [-14, 1]];
     G.tut.rings = spots.map(([x, z]) => api.ring(x, z));
     api.card(TUT_STEPS[0], 0, TUT_STEPS.length, '0 / 3');
@@ -73,28 +68,19 @@ const tutorial = {
       api.cardProgress(`${n} / 3`);
       if (n === 3) next();
     } else if (T.step === 1) {
-      if (dog.stalking) T.creep += dt;
-      api.cardProgress(bar(T.creep / 2));
-      if (T.creep >= 2) next();
-    } else if (T.step === 2) {
       api.cardProgress(T.barked ? 'woof!' : '');
       if (T.barked) next();
-    } else if (T.step === 3) {
+    } else if (T.step === 2) {
       const n = penned(G);
       api.cardProgress(`${n} / 3 in the pen`);
       holdWin(G, n === G.flock.length, dt, { win: () => next() });
     }
   },
   // [CLAUDE] main.js tells the tutorial about barks that reach a sheep.
-  onBark(G, hitSheep) { if (G.tut.step === 2 && hitSheep) G.tut.barked = true; },
-  hud(G) { return { goal: ['step', `${Math.min(G.tut.step + 1, 4)} / 4`], time: ['time', G.elapsed] }; },
+  onBark(G, hitSheep) { if (G.tut.step === 1 && hitSheep) G.tut.barked = true; },
+  hud(G) { return { goal: ['step', `${Math.min(G.tut.step + 1, TUT_STEPS.length)} / ${TUT_STEPS.length}`], time: ['time', G.elapsed] }; },
   camPoints(G) { return G.tut.step === 0 ? G.tut.rings.filter((r) => !r.done) : []; },
 };
-
-function bar(f) {
-  const n = Math.round(Math.max(0, Math.min(1, f)) * 10);
-  return '▮'.repeat(n) + '▯'.repeat(10 - n);
-}
 
 // ---------------------------------------------------------------- [CLAUDE] level 1: out of the pen
 
