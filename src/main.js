@@ -163,7 +163,7 @@ function startLevel(index) {
     if (G.level !== level || G.mode !== 'playing') return;
     G.world.shepherd.trigger('whistle', 1);
     audio.whistle();
-    const lines = { tutorial: 'easy now. let\'s learn.', unpen: 'out to pasture!', follow: 'walk on! stay with me.', pen: 'bring \'em home.', watch: 'keep watch till dawn...', sandbox: 'come bye!' };
+    const lines = { tutorial: 'easy now. let\'s learn.', unpen: 'out to pasture!', follow: 'walk on! stay with me.', pen: 'bring \'em home.', watch: 'wolves about tonight. keep watch till dawn.', sandbox: 'come bye!' };
     say(lines[level.kind] || 'come bye!');
   }, 600);
 }
@@ -311,7 +311,7 @@ function say(text, dur = 2.4) {
 const tmpV = new THREE.Vector3();
 function updateBubble(dt) {
   const b = $('bubble');
-  if (G.bubble.t <= 0) { b.classList.add('hidden'); return; }
+  if (G.bubble.t <= 0 || !G.world?.shepherd.root.visible) { b.classList.add('hidden'); return; }
   G.bubble.t -= dt;
   const s = G.world.shepherd.root.position;
   tmpV.set(s.x, 2.4, s.z).project(camera);

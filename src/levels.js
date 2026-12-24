@@ -79,7 +79,8 @@ export const LEVELS = [
     obstacles: { bushes: 5, rocks: 3 },
     time: 45,            // [CLAUDE] seconds until dawn
     // [CLAUDE] Wolf arrival times, each announced by a howl. Each wolf comes once; driven off, it stays gone.
-    wolvesAt: [4, 9, 14, 18, 22, 26, 30, 34, 38],
+    // [CLAUDE] The last one arrives with ~12 s left, enough to reach the pen and grab a sheep.
+    wolvesAt: [10, 14, 17, 21, 24, 27, 30, 33],
     maxLost: 3,          // [CLAUDE] losing more than this many fails the night
     parBarks: 12,
     seed: 41,

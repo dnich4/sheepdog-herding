@@ -155,7 +155,8 @@ export function buildWorld(level) {
     shepherd.root.position.set(P.x + g + 2.6, 0, maxZ + 0.65);
     shepherd.root.rotation.y = -0.35;
     scene.add(shepherd.root);
-    world.circles.push({ x: shepherd.root.position.x, z: shepherd.root.position.z, r: 0.6 });
+    world.shepherdCircle = { x: shepherd.root.position.x, z: shepherd.root.position.z, r: 0.6 };
+    world.circles.push(world.shepherdCircle);
     world.shepherd = shepherd;
 
     const lantern = new Model('lantern');

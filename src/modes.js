@@ -232,21 +232,49 @@ const pen = {
 
 // ---------------------------------------------------------------- [CLAUDE] level 4: night watch
 
+// [CLAUDE] Night watch: after his warning the shepherd says goodnight and walks off the field, leaving the dog alone.
+function shepherdLeaves(G, api, dt) {
+  const E = G.exit, sh = G.world.shepherd;
+  if (E.gone) return;
+  if (!E.said && G.elapsed > 3.4) { E.said = true; api.say('goodnight, girls. goodnight, dog.', 2.6); }
+  if (!E.walking && G.elapsed > 6) {
+    E.walking = true;
+    G.shepherdWalking = true;
+    const i = G.world.circles.indexOf(G.world.shepherdCircle);
+    if (i >= 0) G.world.circles.splice(i, 1);
+    sh.setBase('walk');
+  }
+  if (!E.walking) return;
+  // [CLAUDE] Head east along the front of the pen, drifting a little south to clear the fence.
+  const p = sh.root.position, v = 1.6;
+  const dirX = 0.96, dirZ = 0.28;
+  p.x += dirX * v * dt; p.z += dirZ * v * dt;
+  let dy = Math.atan2(dirX, dirZ) - sh.root.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  sh.root.rotation.y += dy * Math.min(1, dt * 4);
+  sh.update(dt, v);
+  if (p.x > CONFIG.field.halfW + 1.5) { E.gone = true; sh.root.visible = false; }
+}
+
 const watch = {
   setup(G, api) {
     const P = CONFIG.pen;
     api.placeDog(P.x + 1, P.z + P.halfD + 3);
     api.spawnFlock(penInterior());
     for (const t of G.level.wolvesAt) api.spawnWolf(t, { once: true });
+    G.exit = { said: false, walking: false, gone: false };
   },
-  update(G, api) {
+  update(G, api, dt) {
     const L = G.level;
+    shepherdLeaves(G, api, dt);
     // [CLAUDE] Dawn creeps in over the last 10 seconds.
     const left = L.time - G.elapsed;
     G.world.setDaylight(left > 10 ? 1 : 0.55 + 0.45 * smooth(left / 10));
     if (G.lostCount > L.maxLost) { api.fail('the wolves took too many'); return; }
     if (left <= 0) {
-      api.win();
+      // [CLAUDE] A wolf still carrying a sheep at dawn gets away with it.
+      for (const s of G.flock) if (s.carried && !s.lost) api.loseSheep(s);
+      if (G.lostCount > L.maxLost) api.fail('the wolves took too many');
+      else api.win();
     }
   },
   hud(G) { return { goal: ['in pen', `${penned(G)}/${alive(G).length}`], time: ['dawn in', G.level.time - G.elapsed] }; },
