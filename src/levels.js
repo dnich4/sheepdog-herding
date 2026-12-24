@@ -8,7 +8,6 @@ export const LEVELS = [
   {
     id: 'tutorial',
     name: 'tutorial',
-    blurb: 'learn the ropes.',
     kind: 'tutorial',
     map: 'farm',
     daylight: 0,
@@ -18,8 +17,7 @@ export const LEVELS = [
   },
   {
     id: 'out',
-    name: '1 · morning: out to pasture',
-    blurb: 'get the flock out of the pen and into the meadow.',
+    name: '1. out to pasture',
     kind: 'unpen',
     map: 'farm',
     daylight: 0,
@@ -33,8 +31,7 @@ export const LEVELS = [
   },
   {
     id: 'walk',
-    name: '2 · the long walk',
-    blurb: 'keep the flock with the shepherd. he won\'t wait.',
+    name: '2. follow the shepherd',
     kind: 'follow',
     map: 'trail',
     daylight: 0,
@@ -53,8 +50,7 @@ export const LEVELS = [
   },
   {
     id: 'home',
-    name: '3 · nightfall: bring them home',
-    blurb: 'night is here. get every sheep back into the pen before the wolf does.',
+    name: '3. back to the pen',
     kind: 'pen',
     map: 'farm',
     daylight: 1,
@@ -69,8 +65,7 @@ export const LEVELS = [
   },
   {
     id: 'night',
-    name: '4 · night watch',
-    blurb: 'guard the pen until dawn. the wolves come quietly.',
+    name: '4. night watch',
     kind: 'watch',
     map: 'farm',
     daylight: 1,
@@ -91,7 +86,6 @@ export const LEVELS = [
 export const SANDBOX = {
   id: 'sandbox',
   name: 'test field',
-  blurb: 'no timer. press [t] for tuning sliders, [w] for a wolf, [r] to reset.',
   kind: 'sandbox',
   map: 'farm',
   daylight: 0,

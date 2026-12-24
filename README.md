@@ -1,8 +1,8 @@
 # sheepdog
 
-A small lofi herding game. You're a sheepdog: the dog follows your mouse, sheep move away from you, and you click to bark. Get every sheep into the pen before time runs out.
+A browser game where you play a sheepdog. The dog runs to your mouse, sheep run from the dog, and clicking barks. There's a tutorial and four levels.
 
-Built with Three.js, which is vendored in `lib/`. There's no build step, so it's a static site that runs straight from GitHub Pages.
+It uses Three.js (included in `lib/`) and has no build step.
 
 ## Run it locally
 
@@ -34,13 +34,13 @@ Move slowly near sheep and the dog drops into a stalk, which moves the flock at 
 
 ## Levels
 
-- **tutorial**: shows each control with an icon and waits until you do it: visit three rings, bark at a sheep, pen three sheep.
-- **1 · morning: out to pasture**: get the flock out of the pen and into the glowing pasture.
-- **2 · the long walk**: the shepherd walks a 90 second trail and won't wait. Keep the flock with him while day turns to night. Wolves show up near the end, each with a howl. A sheep left too far behind for too long is lost.
-- **3 · nightfall: bring them home**: pen a mixed flock at night. A wolf turns up partway through.
-- **4 · night watch**: 45 seconds until dawn. The shepherd warns you, says goodnight and leaves. The flock starts penned and 8 wolves come from 10 s on, each announced by a howl. If a wolf has a sheep in its mouth at dawn, overtime starts: play continues until no wolf is carrying a sheep. Wolves already out can still grab, but no new ones come. They can hop the fence. Lose no more than 3.
+- **tutorial**: run through three rings, bark at a sheep, then pen three sheep. Each step waits until you've done it.
+- **1. out to pasture**: get the flock out of the pen and into the marked pasture.
+- **2. follow the shepherd**: he walks a 90 second trail and won't wait. Keep the flock with him while day turns to night. Wolves show up near the end. A sheep left too far behind for too long is lost.
+- **3. back to the pen**: pen the flock at night. A wolf turns up partway through.
+- **4. night watch**: guard the penned flock for 45 seconds, until dawn. Eight wolves come, and they can jump the fence. If a wolf is carrying a sheep at dawn, play goes on until none are. Losing more than 3 sheep fails the level.
 
-Finishing a level unlocks the next one for good (saved in localStorage under `sheepdog-herding.*`). Each level has three stars.
+Every wolf howls when it arrives. Finishing a level unlocks the next one, and progress is saved in the browser (localStorage, under `sheepdog-herding.*`). Levels 1 to 4 have three stars each.
 
 Add `?dev` to the URL to unlock everything and get the **test field** sandbox, the tuning panel and the wolf key.
 

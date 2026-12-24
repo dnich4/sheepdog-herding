@@ -29,17 +29,17 @@ const TUT_STEPS = [
   {
     icon: 'mouse',
     title: 'move',
-    text: 'the dog runs to your mouse.<br>visit the three glowing rings.',
+    text: 'the dog runs to your mouse.<br>run through all three rings.',
   },
   {
     icon: 'click',
     title: 'bark',
-    text: '<b>click</b> or press <b>space</b> near a sheep to bark.<br>it shoves hard, but leaves them jumpy for a while.',
+    text: '<b>click</b> or press <b>space</b> near a sheep to bark.<br>they\'ll run, and stay scared for a while.',
   },
   {
     icon: 'pen',
     title: 'herd',
-    text: 'sheep move away from the dog, so get behind them.<br>push all three into the pen.',
+    text: 'sheep run from the dog.<br>get behind them and push all three into the pen.',
   },
 ];
 
@@ -50,7 +50,7 @@ const tutorial = {
     G.tut = { step: 0, rings: [], barked: false };
     const spots = [[-17, 11], [-6, 12], [-14, 1]];
     G.tut.rings = spots.map(([x, z]) => api.ring(x, z));
-    api.card(TUT_STEPS[0], 0, TUT_STEPS.length, '0 / 3');
+    api.card(TUT_STEPS[0], '0 / 3');
   },
   update(G, api, dt) {
     const T = G.tut, dog = G.dog;
@@ -58,7 +58,7 @@ const tutorial = {
       T.step++;
       api.chime();
       if (T.step >= TUT_STEPS.length) { api.card(null); api.win(); return; }
-      api.card(TUT_STEPS[T.step], T.step, TUT_STEPS.length, '');
+      api.card(TUT_STEPS[T.step]);
     };
     if (T.step === 0) {
       for (const r of T.rings) {
@@ -111,7 +111,7 @@ const unpen = {
     return [
       { ok: G.elapsed <= G.level.parTime, label: `under ${G.level.parTime}s` },
       { ok: G.barks <= G.level.parBarks, label: `${G.level.parBarks} barks or fewer` },
-      { ok: together, label: 'flock together at the end' },
+      { ok: together, label: 'flock still together at the end' },
     ];
   },
   camPoints() { return [{ x: 0, z: CONFIG.pen.z + CONFIG.pen.halfD }]; },
@@ -176,23 +176,23 @@ const follow = {
     G.withHim = withHim;
 
     const live = alive(G).length;
-    if (live < L.minSafe) { api.fail('too many sheep lost'); return; }
+    if (live < L.minSafe) { api.fail('you lost too many sheep'); return; }
     if (W.done) {
       W.endWait += dt;
       if (W.endWait > 1.5) {
         // [CLAUDE] Arrival: whoever isn't with him now is left behind.
         for (const s of G.flock) if (!s.lost && Math.hypot(s.x - W.x, s.z - W.z) > L.groupRadius * 1.3) api.loseSheep(s);
         const safe = alive(G).length;
-        if (safe >= L.minSafe) api.win(); else api.fail(`only ${safe} made it`);
+        if (safe >= L.minSafe) api.win(); else api.fail(`only ${safe} sheep made it`);
       }
     }
   },
   hud(G) {
-    return { goal: ['with him', `${G.withHim ?? 0}/${G.flock.length}`], time: ['trail', G.walk.started ? (G.walk.len - G.walk.d) / G.walk.speed : G.level.walkTime] };
+    return { goal: ['nearby', `${G.withHim ?? 0}/${G.flock.length}`], time: ['time', G.walk.started ? (G.walk.len - G.walk.d) / G.walk.speed : G.level.walkTime] };
   },
   stars(G) {
     return [
-      { ok: G.lostCount === 0, label: 'every sheep arrived' },
+      { ok: G.lostCount === 0, label: 'every sheep made it' },
       { ok: G.barks <= G.level.parBarks, label: `${G.level.parBarks} barks or fewer` },
       { ok: G.grabs === 0, label: 'no sheep grabbed by a wolf' },
     ];
@@ -225,7 +225,7 @@ const pen = {
     return [
       { ok: G.elapsed <= G.level.parTime, label: `under ${G.level.parTime}s` },
       { ok: G.barks <= G.level.parBarks, label: `${G.level.parBarks} barks or fewer` },
-      { ok: span <= 20, label: 'all in within 20s of the first' },
+      { ok: span <= 20, label: 'all penned within 20s of the first one' },
     ];
   },
 };
@@ -270,7 +270,7 @@ const watch = {
     // [CLAUDE] Dawn creeps in over the last 10 seconds.
     const left = L.time - G.elapsed;
     G.world.setDaylight(left > 10 ? 1 : 0.55 + 0.45 * smooth(Math.max(0, left) / 10));
-    if (G.lostCount > L.maxLost) { api.fail('the wolves took too many'); return; }
+    if (G.lostCount > L.maxLost) { api.fail('the wolves took too many sheep'); return; }
     if (left <= 0) {
       // [CLAUDE] Overtime: if a wolf has a sheep in its mouth at dawn, play on until no wolf is carrying one
       // [CLAUDE] (rescued or carried off). Wolves already on the field can still grab; no new wolves come.

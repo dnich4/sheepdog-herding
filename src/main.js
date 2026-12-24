@@ -163,7 +163,7 @@ function startLevel(index) {
     if (G.level !== level || G.mode !== 'playing') return;
     G.world.shepherd.trigger('whistle', 1);
     audio.whistle();
-    const lines = { tutorial: 'easy now. let\'s learn.', unpen: 'out to pasture!', follow: 'walk on! stay with me.', pen: 'bring \'em home.', watch: 'wolves about tonight. keep watch till dawn.', sandbox: 'come bye!' };
+    const lines = { tutorial: 'right, let\'s see what you can do.', unpen: 'out to pasture!', follow: 'walk on! stay with me.', pen: 'bring \'em home.', watch: 'there\'s wolves about tonight, so keep watch.', sandbox: 'come bye!' };
     say(lines[level.kind] || 'come bye!');
   }, 600);
 }
@@ -243,7 +243,7 @@ const api = {
     G.world.scene.add(fill, edge);
     G.effects.push({ pulse: fill, base: 0.3 });
   },
-  card: (step, i, n, progress) => card(step, i, n, progress),
+  card: (step, progress) => card(step, progress),
   cardProgress: (t) => { const el = document.getElementById('tut-progress'); if (el) el.textContent = t; },
 };
 
@@ -256,11 +256,10 @@ const ICONS = {
   pen: `<svg viewBox="0 0 80 60" width="80" height="60"><path d="M10 10 h60 v30 h-22 M32 40 h-22 v-30" fill="none" stroke="#c0703a" stroke-width="3"/><circle cx="40" cy="52" r="4" fill="#fff"/><circle cx="30" cy="50" r="4" fill="#fff"/><path d="M40 46 v-8" stroke="#f2b86b" stroke-width="3" class="wiggle"/></svg>`,
 };
 
-function card(step, i, n, progress = '') {
+function card(step, progress = '') {
   const el = $('tutcard');
   if (!step) { el.classList.add('hidden'); return; }
-  el.innerHTML = `<div class="tut-step">step ${i + 1} of ${n}</div>
-    <div class="tut-body"><div class="tut-icon">${ICONS[step.icon]}</div>
+  el.innerHTML = `<div class="tut-body"><div class="tut-icon">${ICONS[step.icon]}</div>
     <div><div class="tut-title">${step.title}</div><div class="tut-text">${step.text}</div>
     <div id="tut-progress">${progress}</div></div></div>`;
   el.classList.remove('hidden');
@@ -488,15 +487,15 @@ function finish(won, reason) {
       const n = rows.filter((r) => r.ok).length;
       if (n > bestStars(level.id)) localStorage.setItem(SAVE + 'stars.' + level.id, n);
       starHtml = `<div class="big-stars stars">${starString(n)}</div>
-        ${rows.map((r) => `<div class="result-row ${r.ok ? 'ok' : ''}">${r.ok ? '★' : '·'} ${r.label}</div>`).join('')}
-        <p class="help">time ${fmtTime(G.elapsed)} · barks ${G.barks} · lost ${G.lostCount}</p>`;
+        ${rows.map((r) => `<div class="result-row ${r.ok ? 'ok' : ''}">${r.ok ? '★' : '☆'} ${r.label}</div>`).join('')}
+        <p class="help keys"><span>time ${fmtTime(G.elapsed)}</span><span>barks ${G.barks}</span><span>lost ${G.lostCount}</span></p>`;
     }
     const last = next === null && level.kind !== 'sandbox';
     showPanel(`
-      <h2>${level.kind === 'tutorial' ? 'tutorial complete' : level.name + ' cleared'}</h2>
+      <h2>${level.kind === 'tutorial' ? 'tutorial complete' : 'level complete'}</h2>
       ${level.kind === 'tutorial' ? '<p class="sub">level 1 unlocked.</p>' : ''}
       ${starHtml}
-      ${last ? '<p class="sub">dawn breaks. the flock is safe. thanks for playing.</p>' : ''}
+      ${last ? '<p class="sub">that\'s the end. thanks for playing!</p>' : ''}
       <div>
         <button data-act="retry">retry</button>
         <button data-act="levels">levels</button>
@@ -505,7 +504,7 @@ function finish(won, reason) {
   } else {
     audio.chime(false);
     showPanel(`
-      <h2>not quite</h2>
+      <h2>level failed</h2>
       <p class="sub">${reason}</p>
       <div><button data-act="levels">levels</button><button class="primary" data-act="retry">retry</button></div>`, true);
   }
@@ -550,19 +549,19 @@ function showTitle() {
   const nextUp = Math.min(unlockedCount(), LEVELS.length) - 1;
   const items = LIST.map((l, i) => {
     const open = isUnlocked(i);
-    const right = !open ? '🔒' : l.kind === 'sandbox' ? 'sandbox' : l.kind === 'tutorial' ? '' : starString(bestStars(l.id));
+    const right = !open ? 'locked' : l.kind === 'sandbox' ? 'sandbox' : l.kind === 'tutorial' ? '' : starString(bestStars(l.id));
     return `<button data-act="level:${i}" class="${i === nextUp ? 'primary' : ''} ${open ? '' : 'locked'}" ${open ? '' : 'disabled'}>
       <span>${l.name}</span><span class="stars">${right}</span></button>`;
   }).join('');
   showPanel(`
     <h1>sheepdog</h1>
-    <p class="sub">a small lofi herding game</p>
     <div class="levels">${items}</div>
     <p class="help">
-      the dog follows your mouse · click or space to bark<br>
-      sheep move away from you, so steer by where you stand<br>
-      barking pushes hard but scatters the flock<br>
-      [m] music · [c] crt · [p] pixels · [v] camera · [r] restart · [esc] pause
+      the dog runs to your mouse. click or press space to bark.<br>
+      sheep run from the dog. barking too much scatters them.
+    </p>
+    <p class="help keys">
+      <span>[m] music</span><span>[c] crt</span><span>[p] pixels</span><span>[v] camera</span><span>[r] restart</span><span>[esc] pause</span>
     </p>`);
 }
 
@@ -600,7 +599,7 @@ function startViewer() {
   const names = document.createElement('div');
   names.className = 'panel';
   names.style.cssText = 'position:fixed;left:10px;bottom:10px;font-size:12px;text-align:left;min-width:0;padding:10px';
-  names.innerHTML = 'model viewer · yellow arrow = +z (forward) · grid = 1 m<br>rows left to right: ' + keys.join(', ');
+  names.innerHTML = 'model viewer. yellow arrow = +z (forward), grid = 1 m<br>rows left to right: ' + keys.join(', ');
   document.body.appendChild(names);
   hideOverlay();
   G.viewer = { scene, models, anims: ['idle', 'walk', 'run', 'bark', 'graze'], ai: 0, at: 0 };

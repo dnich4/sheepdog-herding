@@ -72,10 +72,11 @@ html, body {
   min-width: 320px;
   max-width: 92vw;
 }
-h1 { margin: 0 0 4px; font-size: 44px; letter-spacing: 2px; color: var(--accent); }
+h1 { margin: 0 0 14px; font-size: 44px; letter-spacing: 2px; color: var(--accent); }
 h2 { margin: 0 0 10px; color: var(--accent); }
 .sub { margin: 0 0 18px; color: var(--ink-dim); }
 .help { color: var(--ink-dim); font-size: 13px; line-height: 1.6; margin: 14px 0 0; }
+.keys { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; }
 
 button {
   font: inherit;
@@ -135,7 +136,6 @@ button.primary { background: var(--accent); color: #2a2530; }
   min-width: 420px;
   max-width: 92vw;
 }
-.tut-step { color: var(--ink-dim); font-size: 12px; margin-bottom: 6px; }
 .tut-body { display: flex; gap: 16px; align-items: center; }
 .tut-title { color: var(--accent); font-size: 20px; margin-bottom: 4px; }
 .tut-text { font-size: 14px; line-height: 1.5; }
